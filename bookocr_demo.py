@@ -9,12 +9,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
 
-# Add bookocr to path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-# Import bookocr modules
-
-# Create output directories
 os.makedirs("output", exist_ok=True)
 os.makedirs("output/images", exist_ok=True)
 os.makedirs("output/onnx", exist_ok=True)
@@ -47,10 +43,7 @@ def run_basic_ocr(image_path, book_type="novel"):
                 text = result['text']
                 if isinstance(text, str) and text.strip():
                     text_segments.append(text.strip())
-
-        # Join text segments
-        tts_text = " ".join(
-            text_segments) if text_segments else "No text detected with sufficient confidence."
+        tts_text = " ".join(text_segments) if text_segments else "No text detected with sufficient confidence."
 
         # Add period if needed
         if tts_text and not tts_text[-1] in ['.', '!', '?', ':', ';']:
@@ -58,13 +51,12 @@ def run_basic_ocr(image_path, book_type="novel"):
 
         elapsed_time = time.time() - start_time
 
-        # Print the extraction results
         print("\n=== EXTRACTION RESULTS ===")
         print(f"Processing time: {elapsed_time:.2f} seconds")
         print(f"Found {len(results['results'])} text regions")
 
         for i, result in enumerate(results['results']):
-            if i < 5:  # Show only first 5 regions
+            if i < 5: 
                 if isinstance(result, list) and len(result) >= 2:
                     text = result[1]
                     print(f"Region {i+1}: {text} (Confidence: 1.00)")
@@ -141,7 +133,6 @@ def run_basic_ocr(image_path, book_type="novel"):
                                     y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 0), 2
                 )
 
-            # Save visualization
             plt.figure(figsize=(12, 10))
             plt.imshow(vis_img)
             plt.title("OCR Results Visualization")
@@ -220,7 +211,6 @@ def compare_preprocessing_methods(image_path, book_type="novel"):
                 "time": elapsed_time,
             }
 
-        # Display and save results
         print("\nGenerating comparison visualization...")
         plt.figure(figsize=(15, 10))
         for i, method in enumerate(methods):
@@ -236,8 +226,6 @@ def compare_preprocessing_methods(image_path, book_type="novel"):
 
         print("\n=== PREPROCESSING COMPARISON RESULTS ===")
         print(f"Visualization saved to: output/images/preprocessing_comparison.png")
-
-        # Save text results to file
         with open("output/preprocessing_comparison.txt", "w", encoding="utf-8") as f:
             f.write("=== PREPROCESSING COMPARISON RESULTS ===\n\n")
 
@@ -478,15 +466,11 @@ def main():
                 "Failed to create sample image. Please provide an image path with --image."
             )
             return
-
-    # Check if the image exists
     if not os.path.exists(image_path):
         print(f"Error: Image file not found: {image_path}")
         return
 
     print(f"BookOCR Demo - Mode: {args.mode}")
-
-    # Run the selected demo mode
     if args.mode in ["all", "basic"]:
         run_basic_ocr(image_path, args.book_type)
 
