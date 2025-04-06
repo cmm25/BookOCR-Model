@@ -6,7 +6,6 @@ import base64
 
 def process_camera_frame_from_android(pipeline, frame_bytes, width, height):
     try:
-        # Try to reshape directly if bytes are in the right format
         frame = np.frombuffer(frame_bytes, dtype=np.uint8)
         frame = frame.reshape((height, width, 3))
     except ValueError:
@@ -30,11 +29,9 @@ def process_camera_frame_from_android(pipeline, frame_bytes, width, height):
 
     # Add base64 encoded highlighted frame if available
     if results['highlighted_frame'] is not None:
-        # Convert to JPEG bytes
         ret, buffer = cv2.imencode('.jpg', cv2.cvtColor(
             results['highlighted_frame'], cv2.COLOR_RGB2BGR))
 
-        # Convert to base64
         jpg_as_text = base64.b64encode(buffer).decode('utf-8')
         android_results['highlighted_frame_base64'] = jpg_as_text
 
@@ -51,7 +48,6 @@ def bytes_to_image(frame_bytes, width=None, height=None):
         except ValueError:
             pass
 
-    # Fallback to image decoding
     frame = cv2.imdecode(np.frombuffer(
         frame_bytes, np.uint8), cv2.IMREAD_COLOR)
     return cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -63,7 +59,6 @@ def image_to_base64(image):
     else:
         image_bgr = image
 
-    # Encode to JPEG
     ret, buffer = cv2.imencode('.jpg', image_bgr)
 
     return base64.b64encode(buffer).decode('utf-8')
@@ -75,7 +70,7 @@ def example_chaquopy_integration():
 
     pipeline = BookReaderPipeline(languages=['en'])
 
-    frame_bytes = b'...'  # Example, would come from Android
+    frame_bytes = b'...'  d
     width = 1280
     height = 720
 
