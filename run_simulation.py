@@ -51,31 +51,17 @@ def run_simulation(images_dir, ground_truth_file, output_dir="simulation_results
             elif method == "combined":
                 processed_image = preprocessing.get_optimal_preprocessing(
                     image_path, book_type="novel")
-
-            # Run OCR
             try:
-                # Ensure model is loaded
                 extractor.load_model()
-
-                # Get OCR results
                 ocr_results = extractor.reader.readtext(processed_image)
-
-                # Extract text from results
                 text_segments = []
                 for result in ocr_results:
                     if isinstance(result, list) and len(result) >= 2:
                         text = result[1]
                         if isinstance(text, str) and text.strip():
                             text_segments.append(text.strip())
-
-                # Join segments
-                extracted_text = " ".join(
-                    text_segments) if text_segments else "No text detected"
-
-                # Calculate processing time
+                extracted_text = " ".join(text_segments) if text_segments else "No text detected"
                 processing_time = time.time() - start_time
-
-                # Calculate similarity score
                 min_len = min(len(extracted_text), len(true_text))
                 if min_len > 0:
                     matches = sum(1 for a, b in zip(
@@ -101,36 +87,30 @@ def run_simulation(images_dir, ground_truth_file, output_dir="simulation_results
                 import traceback
                 print(f"    Error processing with method {method}: {e}")
                 traceback.print_exc()
-
-    # Save and visualize results
     if not results:
         print("No results to save")
         return
 
     results_df = pd.DataFrame(results)
-
-    # Save results to CSV
     results_path = os.path.join(output_dir, "simulation_results.csv")
     results_df.to_csv(results_path, index=False)
     print(f"\nResults saved to {results_path}")
 
     # Generate visualizations
     try:
-        # Plot processing time by method
         plt.figure(figsize=(10, 6))
         results_df.boxplot(column='processing_time', by='method')
         plt.title('Processing Time by Method')
-        plt.suptitle('')  # Remove default title
+        plt.suptitle('') 
         plt.ylabel('Processing Time (seconds)')
         plt.xticks(rotation=45)
         plt.tight_layout()
         plt.savefig(os.path.join(output_dir, "processing_time.png"))
 
-        # Plot similarity by method
         plt.figure(figsize=(10, 6))
         results_df.boxplot(column='similarity', by='method')
         plt.title('Text Similarity by Method')
-        plt.suptitle('')  # Remove default title
+        plt.suptitle('')  
         plt.ylabel('Similarity Score')
         plt.xticks(rotation=45)
         plt.tight_layout()
