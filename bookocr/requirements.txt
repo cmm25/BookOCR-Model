@@ -1,6 +1,6 @@
 numpy>=1.20.0
 opencv-python>=4.5.0
-easyocr>=1.6.0
+easyocr>=1.7.0
 matplotlib>=3.4.0
 torch>=1.10.0
 torchvision>=0.11.0

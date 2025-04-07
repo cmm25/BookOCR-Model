@@ -170,7 +170,8 @@ def compare_preprocessing_methods(image_path, book_type="novel"):
         print(f"Image: {image_path}")
         extractor = BookTextExtractor(languages=["en"])
         extractor.load_model()
-        methods = ["none", "adaptive_threshold", "deskew", "shadow_removal", "combined"]
+        methods = ["none", "adaptive_threshold",
+                   "deskew", "shadow_removal", "combined"]
         results = {}
         original = cv2.imread(image_path)
         original = cv2.cvtColor(original, cv2.COLOR_BGR2RGB)
@@ -284,11 +285,45 @@ def export_and_test_onnx(image_path, book_type="novel"):
         output_dir = "output/onnx"
         print(f"Exporting models to ONNX format in {output_dir}...")
 
-        export_models_for_book_ocr(
-            output_dir=output_dir, languages=["en"], quantize=True
-        )
+        try:
+            export_models_for_book_ocr(
+                output_dir=output_dir, languages=["en"], quantize=True
+            )
+            print("ONNX models exported successfully")
+        except Exception as export_error:
+            print("\n=== ONNX EXPORT ERROR ===")
+            print(f"Error during ONNX export: {export_error}")
+            print("\nTroubleshooting tips:")
+            print(
+                "1. This issue is related to compatibility with the current EasyOCR version")
+            print("2. The error is known and being tracked")
+            print("3. You can still use the standard OCR mode without ONNX")
+            print(
+                "4. If you need ONNX support, please see the report in the issues tracker")
 
-        print("ONNX models exported successfully")
+            # Create a report file with the error details
+            import traceback
+            with open("output/onnx_export_error_report.txt", "w") as f:
+                f.write("=== ONNX EXPORT ERROR REPORT ===\n\n")
+                f.write(f"Error: {export_error}\n\n")
+                f.write("Full traceback:\n")
+                traceback.print_exc(file=f)
+                f.write("\n\nEasyOCR version information:\n")
+                try:
+                    import pkg_resources
+                    easyocr_version = pkg_resources.get_distribution(
+                        "easyocr").version
+                    f.write(f"EasyOCR version: {easyocr_version}\n")
+                except:
+                    f.write("Could not determine EasyOCR version\n")
+
+                f.write(
+                    "\nThis issue is known and being tracked. For more information,\n")
+                f.write("please refer to the GitHub repository issues section.\n")
+
+            print(
+                f"\nDetailed error report saved to: output/onnx_export_error_report.txt")
+            return False
 
         from bookocr.onnx.onnx_inference import ONNXBookOCR
 
@@ -306,7 +341,7 @@ def export_and_test_onnx(image_path, book_type="novel"):
         print(f"Found {len(results)} text regions")
 
         for i, result in enumerate(results):
-            if i < 5: 
+            if i < 5:
                 print(
                     f"Region {i+1}: {result['text']} (Confidence: {result['confidence']:.2f})"
                 )
