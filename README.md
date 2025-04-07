@@ -10,6 +10,7 @@ This repository contains three main documentation files:
 2. **[Technical Implementation Guide](docs/TECHNICAL_README.md)** - Detailed technical implementation guide
 3. **[Research Methodology](docs/RESEARCH_METHODOLOGY.md)** - Research methodology and experimental design
 4. **[Documentation Index](docs/INDEX.md)** - Central navigation hub for all documentation
+5. **[API Guide](bookocr/api/README.md)** - Guide for the API service for integration with other systems
 
 ## Research Goals
 
@@ -231,3 +232,44 @@ If you encounter issues while running the code, please refer to the [Troubleshoo
 - [EasyOCR](https://github.com/JaidedAI/EasyOCR) for the OCR backend
 - [OpenCV](https://opencv.org/) for image processing algorithms
 - Academic references in computer vision and OCR research listed in the [References](docs/RESEARCH_METHODOLOGY.md#references) section
+
+## Integration Options
+
+### API Integration
+
+BookOCR provides a REST API service that can be used to integrate with object detection or other systems:
+
+```
+POST /ocr/file
+```
+
+This API endpoint accepts book images and returns extracted text and region information as JSON. For complete documentation and examples, see the [API Guide](bookocr/api/README.md).
+
+Example for object detection integration:
+
+```python
+import requests
+
+def process_detected_book(image_path):
+    """Send a detected book image to the BookOCR API."""
+    url = "http://ocr-api-server:8000/ocr/file"
+
+    with open(image_path, "rb") as f:
+        response = requests.post(
+            url,
+            files={"file": f},
+            data={"book_type": "novel"}
+        )
+
+        if response.status_code == 200:
+            return response.json()["text"]
+
+    return None
+```
+
+To run the API server:
+
+```bash
+# From the project root directory
+uvicorn bookocr.api.api_service:app --host 0.0.0.0 --port 8000
+```
