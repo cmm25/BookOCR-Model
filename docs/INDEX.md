@@ -1,80 +1,65 @@
 # BookOCR Documentation Index
 
-Welcome to the BookOCR project documentation. This index serves as the central hub for navigating all documentation resources for this research project.
+This document serves as the central navigation hub for all BookOCR documentation.
 
-## Documentation Structure
+## Core Documentation
 
-The BookOCR documentation is organized into three main documents, each focusing on a different aspect of the project:
+| Document                                        | Description                                       |
+| ----------------------------------------------- | ------------------------------------------------- |
+| [README.md](../README.md)                       | Project overview, features, and research focus    |
+| [Technical Implementation](TECHNICAL_README.md) | System architecture and implementation details    |
+| [Research Methodology](RESEARCH_METHODOLOGY.md) | Research design, evaluation methods, and findings |
 
-1. **[README.md](README.md)** - Project overview and getting started guide
+## API Documentation
 
-   - Research goals
-   - Project structure
-   - Features overview
-   - Installation and usage instructions
-   - Basic examples
-   - Contributing guidelines
+| Document                                              | Description                                        |
+| ----------------------------------------------------- | -------------------------------------------------- |
+| [API Integration Guide](../bookocr/api/README.md)     | REST API service documentation for integration     |
+| [API Deployment](../bookocr/api/RENDER_DEPLOYMENT.md) | Guidelines for deploying the API to cloud services |
 
-2. **[TECHNICAL_README.md](TECHNICAL_README.md)** - Detailed technical implementation guide
+## Research Components
 
-   - System architecture
-   - Core components
-   - Implementation details
-   - Code examples
-   - Extension guidelines
-   - Troubleshooting
+| Component                                                               | Description                                    |
+| ----------------------------------------------------------------------- | ---------------------------------------------- |
+| [Core Extraction](TECHNICAL_README.md#core-components)                  | Text extraction engine and architecture        |
+| [Preprocessing](RESEARCH_METHODOLOGY.md#preprocessing-research-results) | Research on image preprocessing methods        |
+| [Optimization](RESEARCH_METHODOLOGY.md#optimization-results)            | Performance and accuracy optimization findings |
+| [ONNX Research](../bookocr/onnx/README.md)                              | Model optimization using ONNX export           |
 
-3. **[RESEARCH_METHODOLOGY.md](RESEARCH_METHODOLOGY.md)** - Research methodology and experimental design
-   - Research questions
-   - Experimental design
-   - Evaluation metrics
-   - Statistical analysis
-   - Research implementation
-   - Limitations and future directions
+## Integration Guidelines
 
-## Quick Navigation
+| Topic                                                                                      | Description                                             |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| [Object Detection Integration](../bookocr/api/README.md#integration-with-object-detection) | Guidelines for connecting with object detection systems |
+| [TTS Integration](../bookocr/api/README.md#text-to-speech-integration)                     | Text-to-speech forwarding and integration               |
+| [Mobile Integration](RESEARCH_METHODOLOGY.md#mobile-integration-findings)                  | Mobile-specific implementation considerations           |
 
-### For New Users
+## Research Findings
 
-If you're new to the project, start with the [README](README.md) to get an overview of the project's goals and functionality, then follow the getting started guide to set up and run the demo.
+| Topic                                                                              | Description                                      |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------ |
+| [EasyOCR Performance](RESEARCH_METHODOLOGY.md#easyocr-research-findings)           | Analysis of EasyOCR performance for book content |
+| [Preprocessing Effects](RESEARCH_METHODOLOGY.md#method-effectiveness-by-book-type) | Impact of different preprocessing methods        |
+| [Parameter Optimization](RESEARCH_METHODOLOGY.md#parameter-optimization-findings)  | Optimal parameters for different book types      |
+| [Mobile Performance](RESEARCH_METHODOLOGY.md#mobile-integration-findings)          | Performance on mobile platforms                  |
 
-### For Developers
+## Development Resources
 
-If you're a developer looking to extend or modify the system, start with the [Technical Implementation Guide](TECHNICAL_README.md) to understand the architecture and implementation details.
+| Resource                                                                 | Description                         |
+| ------------------------------------------------------------------------ | ----------------------------------- |
+| [Extension Points](TECHNICAL_README.md#extension-points)                 | Guidelines for extending the system |
+| [Troubleshooting](TECHNICAL_README.md#troubleshooting)                   | Solutions for common issues         |
+| [Future Enhancements](TECHNICAL_README.md#future-technical-enhancements) | Planned technical improvements      |
 
-### For Researchers
+## Research Context
 
-If you're a researcher interested in the methodology and experimental design, the [Research Methodology](RESEARCH_METHODOLOGY.md) document provides comprehensive information on the research approach.
+The BookOCR project addresses challenges in book text extraction through specialized techniques optimized for different book types. The research methodology combines systematic preprocessing evaluation, parameter optimization, and comprehensive performance analysis to improve OCR accuracy for book content.
 
-## Key Topics
+Key innovations include:
 
-### Preprocessing Methods
+- Book-type specific preprocessing pipelines
+- Optimized parameter configurations for different book categories
+- Performance benchmarking across preprocessing methods
+- Integration methodologies for object detection and TTS systems
 
-- Overview: [README.md#features](README.md#features)
-- Technical Implementation: [TECHNICAL_README.md#2-preprocessing-module-preprocessingpy](TECHNICAL_README.md#2-preprocessing-module-preprocessingpy)
-- Research Design: [RESEARCH_METHODOLOGY.md#preprocessing-experiment](RESEARCH_METHODOLOGY.md#preprocessing-experiment)
-
-### OCR Optimization
-
-- Overview: [README.md#ocr-optimization](README.md#ocr-optimization)
-- Technical Implementation: [TECHNICAL_README.md#1-booktextextractor-book_text_extractionpy](TECHNICAL_README.md#1-booktextextractor-book_text_extractionpy)
-- Evaluation: [RESEARCH_METHODOLOGY.md#evaluation-metrics](RESEARCH_METHODOLOGY.md#evaluation-metrics)
-
-### Running Experiments
-
-- Basic Demo: [README.md#running-the-demo](README.md#running-the-demo)
-- Simulations: [README.md#running-simulations](README.md#running-simulations)
-- Implementation: [TECHNICAL_README.md#demo-script-architecture](TECHNICAL_README.md#demo-script-architecture)
-- Methodology: [RESEARCH_METHODOLOGY.md#research-implementation](RESEARCH_METHODOLOGY.md#research-implementation)
-
-### Extending the System
-
-- Overview: [README.md#contributing-to-the-research](README.md#contributing-to-the-research)
-- Technical Guide: [TECHNICAL_README.md#extending-the-system](TECHNICAL_README.md#extending-the-system)
-- Research Directions: [RESEARCH_METHODOLOGY.md#future-research-directions](RESEARCH_METHODOLOGY.md#future-research-directions)
-
-## Support
-
-If you encounter issues while using the BookOCR system, please refer to the [Troubleshooting Guide](TECHNICAL_README.md#troubleshooting) in the Technical README.
-
-For questions about the research methodology or experimental design, see the [Research Limitations](RESEARCH_METHODOLOGY.md#research-limitations) section.
+For detailed research findings, refer to the [Research Methodology](RESEARCH_METHODOLOGY.md) document.

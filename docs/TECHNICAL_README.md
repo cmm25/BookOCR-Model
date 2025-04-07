@@ -1,6 +1,6 @@
 # BookOCR: Technical Implementation Guide
 
-This document provides technical details about the BookOCR implementation, focusing on the architecture, components, and how to extend the system for further research.
+This document provides technical details about the BookOCR implementation, focusing on system architecture, component design, and extension points for further research.
 
 ## Documentation Navigation
 
@@ -12,378 +12,163 @@ This is part of the BookOCR documentation set:
 
 ## System Architecture
 
-BookOCR is built around a modular architecture that separates:
+BookOCR employs a modular architecture with clearly defined components:
 
-1. **Core Text Extraction**: The main BookTextExtractor class
-2. **Preprocessing Pipeline**: Configurable image preprocessing techniques
-3. **Evaluation Framework**: Tools for comparing different approaches
-4. **Visualization Tools**: Components for displaying and analyzing results
-
-For research goals and methodology behind this architecture, see the [Research Methodology](RESEARCH_METHODOLOGY.md) document.
+1. **Core Text Extraction Engine** - Primary OCR processing pipeline
+2. **Preprocessing Framework** - Configurable image enhancement techniques
+3. **Evaluation and Benchmarking System** - Performance analysis tooling
+4. **Visualization Components** - Result analysis and debugging tools
+5. **API Integration Layer** - Interface for external system integration
 
 ### Component Relationships
 
-```
-                 ┌─────────────────┐
-                 │  Demo Scripts   │
-                 └────────┬────────┘
-                          │
-          ┌───────────────┴──────────────┐
-          ▼                              ▼
-┌──────────────────┐         ┌────────────────────┐
-│ BookTextExtractor │◄────────│    Preprocessing   │
-└────────┬─────────┘         └────────────────────┘
-         │                             ▲
-         │                             │
-         ▼                             │
-┌──────────────────┐         ┌────────────────────┐
-│   EasyOCR Core   │         │    Visualization   │
-└──────────────────┘         └────────────────────┘
-                                       ▲
-                                       │
-                             ┌─────────┴──────────┐
-                             │ Evaluation Research │
-                             └────────────────────┘
-```
+The system follows a layered architecture where the BookTextExtractor serves as the central coordination component, integrating with EasyOCR for core OCR capabilities while leveraging specialized preprocessing and evaluation components.
+
+Key architectural principles include:
+
+- Separation of concerns between preprocessing, extraction, and evaluation
+- Configurable processing pipelines for research experimentation
+- Caching mechanisms for performance optimization
+- Extensible interfaces for adding new preprocessing methods
 
 ## Core Components
 
-### 1. BookTextExtractor (book_text_extraction.py)
+### 1. BookTextExtractor
 
-This class is the main entry point for OCR functionality:
+The primary entry point for OCR functionality with these capabilities:
 
-```python
-class BookTextExtractor:
-    def __init__(self, languages=['en'], gpu=True, verbose=False):
-        """Initialize the BookTextExtractor with specific languages and device options."""
-        self.languages = languages
-        self.gpu = gpu
-        self.verbose = verbose
-        self.reader = None
-        self.cache = {}
-```
+- **Model Management**: Efficient loading and initialization of OCR models
+- **Text Extraction**: Comprehensive extraction with confidence metrics
+- **TTS Integration**: Specialized processing for text-to-speech systems
+- **Configuration**: Book-type specific parameter optimization
 
-Key methods:
+### 2. Preprocessing Framework
 
-- `load_model()`: Loads the EasyOCR model with specified languages
-- `extract_text()`: Main method to extract text from images
-- `get_text_for_tts()`: Processes text for text-to-speech systems
-- `get_regions_and_confidences()`: Extracts text regions with confidence scores
+A modular preprocessing system providing techniques specialized for book content:
 
-### 2. Preprocessing Module (preprocessing.py)
+- **Adaptive Thresholding**: Contrast enhancement with parameters tuned for book pages
+- **Deskewing**: Page orientation correction with angle detection
+- **Shadow Removal**: Elimination of binding shadows and page curvature effects
+- **Combined Pipelines**: Book-type specific preprocessing sequences
 
-Contains various preprocessing techniques that can be applied before OCR:
-
-```python
-def get_optimal_preprocessing(image, book_type='novel'):
-    """Apply the optimal preprocessing pipeline based on book type."""
-    if book_type == 'novel':
-        # Apply novel-specific preprocessing
-        return preprocess_novel(image)
-    elif book_type == 'textbook':
-        # Apply textbook-specific preprocessing
-        return preprocess_textbook(image)
-    else:
-        # Apply general preprocessing
-        return preprocess_general(image)
-```
-
-Key functions:
-
-- `adaptive_threshold()`: Apply adaptive thresholding for better contrast
-- `deskew()`: Correct page skew
-- `shadow_removal()`: Remove shadows from book pages
-- `combined_preprocessing()`: Apply multiple preprocessing steps
+Each preprocessing method is independently configurable with parameters optimized through the research process.
 
 ### 3. Evaluation Framework
 
-The research module contains tools for evaluating OCR performance:
+Comprehensive benchmarking and evaluation tools:
 
-```python
-def benchmark_preprocessing_methods(images_dir, ground_truth, methods=None):
-    """Benchmark different preprocessing methods against ground truth."""
-    results = []
-    extractor = BookTextExtractor(languages=['en'])
+- **Method Comparison**: Systematic comparison of preprocessing approaches
+- **Accuracy Metrics**: Text similarity scoring against ground truth
+- **Performance Analysis**: Processing time and resource utilization measurement
+- **Visualization**: Graphical representation of comparative results
 
-    # Process each image with each method
-    for image_path in get_image_paths(images_dir):
-        ground_truth_text = get_ground_truth(ground_truth, image_path)
-
-        for method in methods:
-            start_time = time.time()
-            result = extractor.extract_text(image_path, preprocess=True,
-                                           preprocess_method=method)
-            processing_time = time.time() - start_time
-
-            # Calculate similarity with ground truth
-            similarity = calculate_similarity(result['text'], ground_truth_text)
-
-            results.append({
-                'image': image_path,
-                'method': method,
-                'processing_time': processing_time,
-                'similarity': similarity
-            })
-
-    return results
-```
+The evaluation system supports both automated benchmarking and interactive analysis.
 
 ## Technical Implementation Details
 
-### Image Loading and Processing
+### Image Processing Pipeline
 
-Images are loaded using OpenCV and can be processed with different techniques:
+The image processing pipeline follows these stages:
 
-```python
-def load_image(image_path):
-    """Load an image from path or directly from an image object."""
-    if isinstance(image_path, str):
-        return cv2.imread(image_path)
-    return image_path
-
-def preprocess_image(image, book_type='novel', method='combined'):
-    """Apply preprocessing to an image."""
-    if method == 'none':
-        return load_image(image)
-    elif method == 'adaptive_threshold':
-        return adaptive_threshold(load_image(image))
-    elif method == 'deskew':
-        return deskew(load_image(image))
-    elif method == 'shadow_removal':
-        return shadow_removal(load_image(image))
-    elif method == 'combined':
-        return combined_preprocessing(load_image(image), book_type)
-```
+1. **Image Acquisition**: Loading from file or direct capture
+2. **Preprocessing Selection**: Dynamic selection based on book type
+3. **Preprocessing Application**: Multi-stage enhancement process
+4. **OCR Processing**: Region detection and text recognition
+5. **Post-processing**: Text cleanup and formatting
+6. **Result Generation**: Structured output with metadata
 
 ### Text Extraction Process
 
-The text extraction process follows these steps:
+The core extraction process employs these steps:
 
-1. Load or create the OCR model
-2. Preprocess the image based on specified parameters
-3. Extract text regions and confidence scores
-4. Post-process text for better readability
-5. Format results for specific use cases (e.g., TTS)
+1. **Model Initialization**: On-demand loading with language configuration
+2. **Image Preprocessing**: Application of selected preprocessing pipeline
+3. **Region Detection**: Identification of text regions with bounding boxes
+4. **Text Recognition**: Character recognition within detected regions
+5. **Confidence Scoring**: Calculation of detection and recognition confidence
+6. **Result Structuring**: Organization of extracted text with metadata
 
-```python
-def extract_text(self, image, book_type='novel', preprocess=True,
-                preprocess_method='combined', force_reload=False):
-    """Extract text from an image with specified parameters."""
-    # 1. Load model if not already loaded
-    if self.reader is None:
-        self.load_model()
+### Mobile Optimization Considerations
 
-    # 2. Preprocess image if requested
-    if preprocess:
-        processed_image = preprocessing.preprocess_image(
-            image, book_type, preprocess_method)
-    else:
-        processed_image = preprocessing.load_image(image)
+The system incorporates several mobile-specific optimizations:
 
-    # 3. Check cache for previous results
-    cache_key = self._get_cache_key(image, book_type, preprocess, preprocess_method)
-    if cache_key in self.cache and not force_reload:
-        return self.cache[cache_key]
+1. **Memory Management**: Efficient resource utilization with configurable model loading
+2. **Processing Optimization**: Selective preprocessing based on image characteristics
+3. **Model Quantization**: ONNX conversion and quantization for improved performance
+4. **Caching Strategy**: Intelligent caching of intermediate results
 
-    # 4. Extract text using OCR
-    start_time = time.time()
-    ocr_results = self.reader.readtext(processed_image)
-    ocr_time = time.time() - start_time
+## Extension Points
 
-    # 5. Format results
-    result = {
-        'results': ocr_results,
-        'processing_time': ocr_time,
-        'ocr_time': ocr_time,
-        'regions_count': len(ocr_results),
-        'book_type': book_type,
-        'parameters': {
-            'preprocess': preprocess,
-            'preprocess_method': preprocess_method if preprocess else 'none'
-        }
-    }
-
-    # 6. Update cache
-    self._update_cache(cache_key, result)
-
-    return result
-```
-
-## Testing and Benchmarking
-
-The system includes a testing framework in the `tests` directory:
-
-```python
-def run_tests(module=None):
-    """Run unit tests for specified module or all modules."""
-    if module:
-        test_suite = unittest.TestLoader().discover(
-            'tests', pattern=f'test_{module}*.py')
-    else:
-        test_suite = unittest.TestLoader().discover('tests')
-
-    unittest.TextTestRunner(verbosity=2).run(test_suite)
-```
-
-Benchmarking is performed using the simulation script:
-
-```bash
-python run_simulation.py --images_dir benchmark_data/images --ground_truth benchmark_data/ground_truth.csv
-```
-
-This generates CSV results in `simulation_results/` and visualizations in the `output/` directory.
-
-## ONNX Export Details
-
-The ONNX export functionality converts PyTorch models to ONNX format:
-
-```python
-def export_detection_model(reader, output_path, dummy_input_shape=(1, 3, 768, 768)):
-    """Export the text detection model to ONNX format."""
-    # Get the CRAFT detection model
-    detection_model = reader.detector.net
-
-    # Create dummy input
-    dummy_input = torch.randn(dummy_input_shape)
-
-    # Export the model
-    torch.onnx.export(
-        detection_model,
-        dummy_input,
-        output_path,
-        export_params=True,
-        opset_version=11,
-        do_constant_folding=True,
-        input_names=['input'],
-        output_names=['output'],
-        dynamic_axes={
-            'input': {0: 'batch_size', 2: 'height', 3: 'width'},
-            'output': {0: 'batch_size', 2: 'height', 3: 'width'}
-        }
-    )
-
-    return output_path
-```
-
-## Demo Script Architecture
-
-The main demo script (`bookocr_demo.py`) is structured to showcase different aspects of the research:
-
-```python
-def main():
-    parser = argparse.ArgumentParser(description='BookOCR Demo')
-    parser.add_argument('--mode', type=str, default='basic',
-                        choices=['basic', 'preprocessing', 'onnx', 'research', 'all'],
-                        help='Demo mode')
-    parser.add_argument('--image', type=str, default=None,
-                        help='Path to image for OCR')
-    args = parser.parse_args()
-
-    # Create output directories
-    os.makedirs('output', exist_ok=True)
-    os.makedirs('output/images', exist_ok=True)
-
-    # Handle image path
-    image_path = args.image
-    if not image_path:
-        print("No image provided, creating a sample image...")
-        image_path = create_sample_image()
-
-    print(f"BookOCR Demo - Mode: {args.mode}")
-
-    # Run selected mode
-    if args.mode == 'basic' or args.mode == 'all':
-        run_basic_ocr(image_path)
-
-    if args.mode == 'preprocessing' or args.mode == 'all':
-        compare_preprocessing_methods(image_path)
-
-    if args.mode == 'onnx' or args.mode == 'all':
-        export_and_test_onnx(image_path)
-
-    if args.mode == 'research' or args.mode == 'all':
-        run_sample_evaluation()
-
-    print("BookOCR Demo Complete!")
-    print("Output files are in the 'output' directory.")
-```
-
-For instructions on how to run the demo and simulations, see the [Getting Started](README.md#getting-started) section in the main README.
-
-## Extending the System
+BookOCR is designed for extensibility at key points:
 
 ### Adding New Preprocessing Methods
 
-To add a new preprocessing method:
+The preprocessing framework supports extension through the implementation of new preprocessing techniques that conform to the standard interface, allowing researchers to integrate novel approaches.
 
-1. Add the implementation to `preprocessing.py`:
+### Custom Book Type Handling
 
-   ```python
-   def my_new_method(image):
-       # Implementation of new preprocessing method
-       return processed_image
-   ```
+The system can be extended with specialized handling for additional book types by:
 
-2. Update the `preprocess_image` function to include the new method:
+1. Defining new book type identifiers
+2. Implementing specialized preprocessing pipelines
+3. Configuring optimized parameters
 
-   ```python
-   def preprocess_image(image, book_type='novel', method='combined'):
-       # Existing methods...
-       elif method == 'my_new_method':
-           return my_new_method(load_image(image))
-   ```
+### Integration Interfaces
 
-3. Update the simulation and benchmark code to include the new method in comparisons.
+The API layer provides multiple integration options:
 
-For integration with the research evaluation framework, see the [Research Implementation](RESEARCH_METHODOLOGY.md#research-implementation) section.
+- **REST API**: HTTP-based integration with JSON responses
+- **Python Library**: Direct integration for Python applications
+- **Mobile SDK**: Android implementation for on-device processing
 
-### Adding New Book Types
+## Performance Considerations
 
-To add support for a new book type:
+### Processing Time Optimization
 
-1. Add a specialized preprocessing function:
+Critical performance factors include:
 
-   ```python
-   def preprocess_new_book_type(image):
-       # Specialized preprocessing for new book type
-       return processed_image
-   ```
+1. **Image Resolution**: Optimal resolution settings for different book types
+2. **Preprocessing Selection**: Strategic selection based on image characteristics
+3. **GPU Acceleration**: Configurable GPU utilization for neural network operations
+4. **Batch Processing**: Efficient handling of multi-page extraction tasks
 
-2. Update the `get_optimal_preprocessing` function:
+### Memory Usage
 
-   ```python
-   def get_optimal_preprocessing(image, book_type='novel'):
-       # Existing book types...
-       elif book_type == 'new_book_type':
-           return preprocess_new_book_type(image)
-   ```
+Memory efficiency is achieved through:
 
-3. Add the new book type to evaluation scripts and documentation.
-
-## Performance Optimization
-
-Several techniques are used to optimize performance:
-
-1. **Result caching**: Results are cached to avoid reprocessing the same image with the same parameters
-2. **Selective preprocessing**: Different preprocessing methods can be selected based on needs
-3. **GPU acceleration**: GPU can be used for faster OCR processing when available
-4. **ONNX optimization**: Models can be exported to ONNX for better inference performance
-
-For detailed evaluation of these optimization techniques, refer to the [Evaluation Metrics](RESEARCH_METHODOLOGY.md#evaluation-metrics) section in the Research Methodology document.
+1. **On-demand Model Loading**: Loading only required language models
+2. **Progressive Processing**: Step-by-step processing of large documents
+3. **Resource Cleanup**: Explicit management of large objects
 
 ## Troubleshooting
 
-Common issues and solutions:
+### Common Issues
 
-1. **ImportError: No module named 'core'**: This indicates a circular import problem. Ensure all imports use the full package path (e.g., `from bookocr.core import preprocessing`).
+1. **OCR Quality Problems**:
 
-2. **ONNX export fails**: Ensure you have the correct version of ONNX and PyTorch installed.
+   - Verify preprocessing selection matches book type
+   - Check for sufficient resolution in source images
+   - Ensure appropriate language models are loaded
 
-3. **Low OCR accuracy**: Try different preprocessing methods or adjust confidence thresholds.
+2. **Performance Issues**:
 
-4. **Memory issues**: Reduce batch size or image resolution for large books.
+   - Monitor memory usage during processing
+   - Consider GPU acceleration for large-scale processing
+   - Review preprocessing selection for optimal performance
 
-For more information on research limitations, see the [Research Limitations](RESEARCH_METHODOLOGY.md#research-limitations) section.
+3. **Integration Challenges**:
+   - Verify API endpoint configuration
+   - Check image format compatibility
+   - Review authentication settings if applicable
+
+## Future Technical Enhancements
+
+Planned technical improvements include:
+
+1. **Adaptive Preprocessing**: Automatic selection based on image analysis
+2. **Neural Preprocessing**: Deep learning-based image enhancement
+3. **Incremental Learning**: Continuous improvement from user corrections
+4. **Cross-platform Optimization**: Extended device compatibility
 
 ## Related Documentation
 
