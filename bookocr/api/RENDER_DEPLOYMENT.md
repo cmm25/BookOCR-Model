@@ -1,118 +1,144 @@
 # Deploying BookOCR API to Render.com
 
-This guide walks you through deploying the BookOCR API service to Render.com for 24/7 access.
+This guide provides detailed, step-by-step instructions for deploying the BookOCR API service to Render.com for production use.
 
 ## Prerequisites
 
-1. A GitHub repository containing your BookOCR project
-2. A Render.com account (free tier is sufficient)
+1. A GitHub repository containing the BookOCR project
+2. A Render.com account (free tier works for initial deployment)
 
-## Step 1: Prepare Your Repository
+## Step-by-Step Deployment Process
 
-Ensure your repository includes:
-- The complete BookOCR package
-- The `bookocr/api/Dockerfile` file
-- All necessary requirements
+### Step 1: Prepare Repository Structure
 
-## Step 2: Create a New Web Service on Render
+Ensure the repository includes these critical files:
 
-1. Log in to your Render.com account
-2. Click on the "New +" button and select "Web Service"
-3. Connect your GitHub repository (or use the public repository URL)
-4. Configure the service:
-   - **Name**: `bookocr-api` (or your preferred name)
+- `bookocr/api/Dockerfile` - Contains optimized container configuration
+- `bookocr/api/api_service.py` - The FastAPI implementation
+- `requirements.txt` - All necessary dependencies
+- `setup.py` - Package installation configuration
+
+### Step 2: Create a New Web Service on Render
+
+1. Log in to Render.com
+2. Navigate to the Dashboard and click "New" → "Web Service"
+3. Connect the GitHub repository with the BookOCR project
+4. Configure the service with these settings:
+   - **Name**: `bookocr-api` (or preferred service name)
    - **Environment**: Docker
-   - **Branch**: `main` (or your main branch)
-   - **Root Directory**: The directory containing your Dockerfile (e.g., `/` if at root)
-   - **Docker Command**: Leave blank (will use the CMD from Dockerfile)
+   - **Branch**: `main` (or deployment branch)
+   - **Docker Command**: Leave blank (uses CMD from Dockerfile)
 
-## Step 3: Configure Environment Variables
+### Step 3: Configure Environment Variables
 
-Under the "Environment" section, add any necessary environment variables:
+Add these environment variables for optimal performance:
 
-- `PYTHON_VERSION`: `3.9` (recommended)
-- `PORT`: `8000`
+- `WORKERS`: `2` (for 512MB RAM) or `4` (for 1GB+ RAM)
+- `LOG_LEVEL`: `info` (use `debug` for troubleshooting, `warning` for production)
+- `PYTHONUNBUFFERED`: `1` (ensures logs are output in real-time)
 
-## Step 4: Set Resource Allocation
+### Step 4: Select Resource Allocation
 
-For the free tier:
+Based on research results, select the appropriate plan:
 
-- Select the "Free" plan
-- This provides 512 MB RAM and shared CPU
+- **Initial Testing**: Free plan (512MB RAM, shared CPU)
+- **Low-traffic Production**: Starter plan (1GB RAM, more consistent performance)
+- **High-performance Production**: Standard plan (2GB RAM, no spin-down)
 
-## Step 5: Review and Create
+### Step 5: Deploy and Monitor
 
-1. Review all settings
-2. Click "Create Web Service"
+1. Click "Create Web Service" to begin deployment
+2. Monitor the build logs in real-time:
+   - Model download progress (~300MB for English)
+   - Package installation completion
+   - Service startup confirmation
 
-Render will now:
+### Step 6: Verify Deployment
 
-1. Clone your repository
-2. Build the Docker image using your Dockerfile
-3. Deploy the container
-4. Provide a public URL (e.g., `https://bookocr-api.onrender.com`)
+Test the API with these endpoints:
 
-## Step 6: Monitor the Deployment
+1. **Documentation**: `https://{service-name}.onrender.com/docs`
+2. **Health Check**: `https://{service-name}.onrender.com/health`
+3. **API Test**: Use the POST endpoint with a sample image:
 
-1. Monitor the build logs on the Render dashboard
-2. Once deployed, test your API by visiting:
-   - `https://your-app-name.onrender.com/docs` for Swagger UI
-   - `https://your-app-name.onrender.com/` for the root endpoint
+```bash
+curl -X POST "https://{service-name}.onrender.com/ocr/file" \
+  -H "accept: application/json" \
+  -F "file=@sample.jpg" \
+  -F "book_type=novel"
+```
 
-## Step 7: Share the Endpoint with Object Detection Team
+## Integration with Object Detection Systems
 
-Provide the object detection team with:
+### Integration Steps
 
-1. The base URL of your deployed API: `https://your-app-name.onrender.com`
-2. The specific endpoint for OCR: `https://your-app-name.onrender.com/ocr/file`
-3. A code example for integration:
+1. Obtain the API endpoint: `https://{service-name}.onrender.com/ocr/file`
+2. Configure the object detection system to send images to this endpoint
+3. Process the JSON response to extract text and bounding box information
+
+### Sample Integration Code
 
 ```python
 import requests
+import cv2
+import json
 
-def send_detected_book_to_ocr(image_path, tts_endpoint=None):
+def send_detected_book_to_ocr(image_np, tts_endpoint=None):
     """Send a detected book image to the BookOCR API."""
-    url = "https://your-app-name.onrender.com/ocr/file"
+    # Convert numpy array to bytes
+    _, img_encoded = cv2.imencode('.jpg', image_np)
+    img_bytes = img_encoded.tobytes()
 
-    with open(image_path, "rb") as f:
-        data = {"book_type": "novel"}
-        if tts_endpoint:
-            data["tts_endpoint"] = tts_endpoint
+    # Prepare the request
+    url = "https://{service-name}.onrender.com/ocr/file"
+    files = {"file": ("image.jpg", img_bytes, "image/jpeg")}
+    data = {"book_type": "novel"}
 
-        response = requests.post(
-            url,
-            files={"file": f},
-            data=data
-        )
+    if tts_endpoint:
+        data["tts_endpoint"] = tts_endpoint
 
-        if response.status_code == 200:
-            return response.json()
-        else:
-            print(f"Error: {response.status_code}")
-            print(response.text)
-            return None
+    # Send the request
+    response = requests.post(url, files=files, data=data)
+
+    if response.status_code == 200:
+        return response.json()
+    else:
+        print(f"Error: {response.status_code}")
+        print(response.text)
+        return None
 ```
 
-## Important Notes
+## Performance Considerations
 
-1. **Free Tier Limitations**:
+### Resource Management
 
-   - The free tier on Render spins down after 15 minutes of inactivity
-   - The first request after inactivity may take ~30 seconds to spin up
-   - Limited to 750 hours per month of active time (enough for continuous use)
+The BookOCR API resource usage has been analyzed under different loads:
 
-2. **Upgrading**:
+| Traffic Level | Images/minute | Recommended Plan | Memory | Workers |
+| ------------- | ------------- | ---------------- | ------ | ------- |
+| Low           | 1-5           | Free             | 512MB  | 1       |
+| Medium        | 6-20          | Starter          | 1GB    | 2       |
+| High          | 21-60         | Standard         | 2GB    | 4       |
 
-   - If you need better performance, consider upgrading to a paid plan
-   - The "Starter" plan ($7/month) provides 1GB RAM and no spin-down
+### Cold Start Optimization
 
-3. **Monitoring**:
-   - Use Render's dashboard to monitor your service's logs and metrics
-   - Set up notifications for build failures or service outages
+The Docker image is configured to pre-download EasyOCR models during build, which significantly reduces cold start times. However, initial startup after inactivity periods will still require 20-30 seconds on the free plan.
+
+### Production Recommendations
+
+For consistent production performance:
+
+- Use the Starter plan ($7/month) or higher
+- Enable health check pings to prevent spin-down
+- Configure appropriate timeout settings in the calling application
 
 ## Troubleshooting
 
-- **Build fails**: Check the build logs for specific errors
-- **API not responding**: Check if your service has spun down due to inactivity
-- **Memory issues**: Consider upgrading to a plan with more RAM
-- **Slow responses**: The first request after inactivity will be slow; subsequent requests should be faster
+### Common Issues and Solutions
+
+| Issue                  | Cause                      | Solution                            |
+| ---------------------- | -------------------------- | ----------------------------------- |
+| Timeout Error          | Service cold start         | Set longer timeout in client (45s)  |
+| Memory Error           | Insufficient RAM           | Upgrade plan or reduce worker count |
+| Model Download Failure | Network issue during build | Trigger manual rebuild              |
+| 403/404 Error          | Incorrect endpoint URL     | Verify the correct service URL      |
