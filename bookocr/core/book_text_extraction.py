@@ -198,7 +198,16 @@ class BookTextExtractor:
         ocr_results = results['results']
         text_segments = []
 
-        for bbox, text, confidence in ocr_results:
+        # Handle different result formats
+        for result in ocr_results:
+            if len(result) == 3:
+                bbox, text, confidence = result
+            elif len(result) == 2:
+                bbox, text = result
+                confidence = 1.0  # Default confidence if not provided
+            else:
+                continue  # Skip invalid results
+
             if confidence >= min_confidence and text.strip():
                 text_segments.append(text.strip())
 
@@ -237,7 +246,17 @@ class BookTextExtractor:
 
         ocr_results = results['results']
         regions = []
-        for bbox, text, confidence in ocr_results:
+
+        # Handle different result formats
+        for result in ocr_results:
+            if len(result) == 3:
+                bbox, text, confidence = result
+            elif len(result) == 2:
+                bbox, text = result
+                confidence = 1.0  # Default confidence if not provided
+            else:
+                continue  # Skip invalid results
+
             if confidence >= min_confidence:
                 regions.append({
                     'text': text,
