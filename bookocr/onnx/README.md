@@ -64,43 +64,15 @@ The primary compatibility challenges stem from EasyOCR's internal API changes:
 
 ### Export Models to ONNX
 
-```python
-from bookocr.onnx.export_onnx import export_models_for_book_ocr
+The ONNX export process converts EasyOCR's PyTorch-based models to the ONNX format. This operation requires specifying the output directory, language models, and whether to apply quantization. The process handles both detection and recognition models, optimizing them for deployment.
 
-# Export models with quantization
-models = export_models_for_book_ocr(
-    output_dir="path/to/models",
-    languages=["en"],
-    quantize=True
-)
-
-print(f"Detection model: {models['detection']}")
-print(f"Recognition model: {models['recognition']['en']}")
-```
+During export, the framework implements several optimizations, including operator fusion and graph simplification. The resulting models are significantly smaller and faster, particularly when quantization is enabled.
 
 ### Inference with ONNX Models
 
-```python
-from bookocr.onnx.onnx_inference import ONNXBookOCR
+The ONNX inference pipeline provides a drop-in replacement for the standard BookOCR functionality. It loads the exported ONNX models and processes images through the optimized pipeline, resulting in faster text extraction with lower resource requirements.
 
-# Initialize ONNX-based OCR engine
-ocr = ONNXBookOCR(
-    model_dir="path/to/models",
-    language="en",
-    use_quantized=True
-)
-
-# Extract text from image
-results = ocr.extract_text(
-    "image.jpg",
-    book_type="novel",
-    preprocess=True
-)
-
-# Print extracted text
-text = ocr.get_text_for_tts("image.jpg")
-print(text)
-```
+The inference engine supports all standard BookOCR parameters, including preprocessing options and book type specifications. Integration with existing applications requires minimal code changes, allowing for seamless transition between PyTorch and ONNX backends.
 
 ## Deployment Considerations
 
@@ -121,23 +93,11 @@ Based on performance analysis, recommended specifications are:
 
 For optimal performance in containerized environments:
 
-1. **Pre-download models** during image build:
+1. **Pre-download models** during image build to eliminate cold start delays
+2. **Configure memory limits** appropriately based on deployment environment
+3. **Mount models** as a volume for persistence between container restarts
 
-   ```dockerfile
-   RUN python -c "from bookocr.onnx.export_onnx import export_models_for_book_ocr; \
-                  export_models_for_book_ocr('/app/models', ['en'], True)"
-   ```
-
-2. **Configure memory limits** appropriately:
-
-   ```bash
-   docker run --memory=512m --memory-swap=512m bookocr-onnx
-   ```
-
-3. **Mount models** as a volume for persistence:
-   ```bash
-   docker run -v /path/to/models:/app/models bookocr-onnx
-   ```
+These optimizations ensure efficient resource utilization and fast startup times, particularly important for cloud deployments with constrained resources.
 
 ## Future Directions
 

@@ -29,15 +29,7 @@ The BookOCR system leverages EasyOCR with specific optimizations based on compre
 
 ### Docker Deployment (Recommended)
 
-```bash
-# Build the Docker image
-docker build -t bookocr-api -f bookocr/api/Dockerfile .
-
-# Run the container
-docker run -p 8000:8000 bookocr-api
-```
-
-The Dockerfile includes optimizations that pre-download EasyOCR models during build, significantly reducing cold-start times.
+The Docker deployment option offers the most consistent and reliable setup across environments. The process involves building the Docker image and running it as a container. The Dockerfile includes optimizations that pre-download EasyOCR models during build, significantly reducing cold-start times.
 
 ### Cloud Deployment
 
@@ -47,11 +39,11 @@ For step-by-step deployment instructions, see the [Render Deployment Guide](REND
 
 ### 1. Text Extraction (Primary Integration Endpoint)
 
-```
-POST /ocr/file
-```
+**POST /ocr/file**
 
-Parameters:
+This is the main endpoint for integrating with object detection systems. It accepts book images and returns extracted text with region information.
+
+**Parameters:**
 
 - `file`: Image file (multipart/form-data)
 - `book_type`: Type of book: "novel", "textbook", or "general" (default: "general")
@@ -59,113 +51,39 @@ Parameters:
 - `min_confidence`: Minimum confidence threshold (default: 0.5)
 - `tts_endpoint` (optional): URL to forward extracted text to a TTS service
 
-Response:
+**Response:**
 
-```json
-{
-  "text": "Extracted text formatted for reading...",
-  "processing_time": 0.534,
-  "regions": [
-    {
-      "text": "Chapter 1",
-      "confidence": 0.98,
-      "bbox": [
-        [10, 20],
-        [100, 20],
-        [100, 40],
-        [10, 40]
-      ]
-    }
-  ],
-  "book_type": "novel",
-  "regions_count": 5,
-  "tts_response": {
-    "audio_url": "https://tts-service.com/audio/12345.mp3",
-    "duration": 15.3
-  }
-}
-```
+The response includes the extracted text, processing metadata, and detection regions with coordinates. When TTS forwarding is enabled, the response also includes TTS service information.
 
 ### 2. Visualization Endpoint
 
-```
-POST /ocr/visualize
-```
+**POST /ocr/visualize**
 
-Returns an annotated image with detected text regions highlighted.
+Returns an annotated image with detected text regions highlighted. This endpoint is useful for debugging and validation purposes.
 
 ### 3. Base64 Image Endpoint
 
-```
-POST /ocr/base64
-```
+**POST /ocr/base64**
 
-For systems that prefer to send base64-encoded images rather than file uploads.
+For systems that prefer to send base64-encoded images rather than file uploads. This endpoint accepts the same parameters as the /ocr/file endpoint but with the image provided as a base64 string.
 
-## Integration Code Examples
+## Integration Guidelines
 
-### Python Integration
+### Object Detection System Integration
 
-```python
-import requests
+The BookOCR API is designed for seamless integration with object detection systems. After a book is detected in an image, the cropped book region can be sent to the BookOCR API for text extraction. The API handles all preprocessing, text detection, and recognition processes.
 
-def extract_text_from_book_image(image_path, book_type="novel"):
-    """Extract text from a book image using the API."""
-    url = "https://bookocr-api.onrender.com/ocr/file"
+Integration requires sending the image to the appropriate endpoint with any relevant parameters. The API returns structured JSON responses containing the extracted text and region information.
 
-    with open(image_path, "rb") as image_file:
-        files = {"file": image_file}
-        data = {
-            "book_type": book_type,
-            "preprocess": "true"
-        }
-
-        response = requests.post(url, files=files, data=data)
-
-        if response.status_code == 200:
-            result = response.json()
-            return result["text"], result["regions"]
-        else:
-            return f"Error: {response.status_code}", None
-```
-
-### Object Detection Pipeline Integration
-
-```python
-def process_detected_book(book_image, book_type="novel"):
-    """Process a detected book image through the BookOCR API."""
-    _, img_encoded = cv2.imencode('.jpg', book_image)
-
-    url = "https://bookocr-api.onrender.com/ocr/file"
-    files = {"file": ("image.jpg", img_encoded.tobytes(), "image/jpeg")}
-    data = {"book_type": book_type}
-
-    response = requests.post(url, files=files, data=data)
-    return response.json() if response.status_code == 200 else None
-```
-
-## TTS Integration
+### TTS Integration
 
 The BookOCR API can forward extracted text to a TTS service. The TTS endpoint should accept POST requests with JSON body containing:
 
-```json
-{
-  "text": "Text to synthesize",
-  "voice": "en-US",  # Optional
-  "rate": 1.0,       # Optional
-  "pitch": 1.0       # Optional
-}
-```
+- Text to synthesize
+- Optional voice parameters
+- Optional speech rate and pitch settings
 
-Expected TTS service response:
-
-```json
-{
-  "audio_url": "https://tts-service.com/audio/12345.mp3",
-  "duration": 15.3,
-  "format": "mp3"
-}
-```
+The expected TTS service response should include the audio URL, duration, and format information.
 
 ## Performance Optimization
 

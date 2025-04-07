@@ -59,14 +59,7 @@ Test the API with these endpoints:
 
 1. **Documentation**: `https://{service-name}.onrender.com/docs`
 2. **Health Check**: `https://{service-name}.onrender.com/health`
-3. **API Test**: Use the POST endpoint with a sample image:
-
-```bash
-curl -X POST "https://{service-name}.onrender.com/ocr/file" \
-  -H "accept: application/json" \
-  -F "file=@sample.jpg" \
-  -F "book_type=novel"
-```
+3. **API Test**: Use the POST endpoint with a sample image
 
 ## Integration with Object Detection Systems
 
@@ -76,37 +69,15 @@ curl -X POST "https://{service-name}.onrender.com/ocr/file" \
 2. Configure the object detection system to send images to this endpoint
 3. Process the JSON response to extract text and bounding box information
 
-### Sample Integration Code
+### Integration Guidelines
 
-```python
-import requests
-import cv2
-import json
+When integrating the BookOCR API with object detection systems:
 
-def send_detected_book_to_ocr(image_np, tts_endpoint=None):
-    """Send a detected book image to the BookOCR API."""
-    # Convert numpy array to bytes
-    _, img_encoded = cv2.imencode('.jpg', image_np)
-    img_bytes = img_encoded.tobytes()
-
-    # Prepare the request
-    url = "https://{service-name}.onrender.com/ocr/file"
-    files = {"file": ("image.jpg", img_bytes, "image/jpeg")}
-    data = {"book_type": "novel"}
-
-    if tts_endpoint:
-        data["tts_endpoint"] = tts_endpoint
-
-    # Send the request
-    response = requests.post(url, files=files, data=data)
-
-    if response.status_code == 200:
-        return response.json()
-    else:
-        print(f"Error: {response.status_code}")
-        print(response.text)
-        return None
-```
+1. **Image Format**: Send detected book images as JPEG or PNG files
+2. **Book Type Specification**: Include the book_type parameter to optimize processing
+3. **Response Handling**: Parse the JSON response to extract text and region information
+4. **Error Management**: Implement appropriate error handling for network and API issues
+5. **TTS Integration**: Optionally provide a TTS endpoint for audio generation
 
 ## Performance Considerations
 
