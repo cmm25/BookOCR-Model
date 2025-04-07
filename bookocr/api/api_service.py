@@ -1,34 +1,33 @@
-from core.book_text_extraction import BookTextExtractor
+from bookocr.core.book_text_extraction import BookTextExtractor
 import os
 import uuid
 import tempfile
 import base64
+import json
+import requests
 from typing import List, Dict, Optional, Union
 import io
 import cv2
 import numpy as np
 from PIL import Image
-from fastapi import FastAPI, File, UploadFile, Form, HTTPException
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from fastapi import FastAPI, File, UploadFile, Form, HTTPException, BackgroundTasks
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, HttpUrl
 import uvicorn
 import time
 
-import sys
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-
 app = FastAPI(
     title="BookOCR API",
-    description="API for extracting text from book images",
+    description="API for extracting text from book images and forwarding to TTS",
     version="0.1.0"
 )
 
 extractor = BookTextExtractor(
     languages=['en'],
-    gpu=False,  
+    gpu=False,
     verbose=False
 )
+
 
 class OCRRequest(BaseModel):
     """Request model for OCR API calls with base64 encoded image"""
@@ -36,6 +35,13 @@ class OCRRequest(BaseModel):
     book_type: str = "general"
     preprocess: bool = True
     min_confidence: float = 0.5
+    tts_endpoint: Optional[HttpUrl] = None
+
+
+class TTSForwardRequest(BaseModel):
+    """Request model for forwarding text to TTS endpoint"""
+    text: str
+    tts_endpoint: HttpUrl
 
 
 class TextRegion(BaseModel):
@@ -52,6 +58,8 @@ class OCRResponse(BaseModel):
     regions: List[TextRegion]
     book_type: str
     regions_count: int
+    tts_response: Optional[Dict] = None
+
 
 TEMP_DIR = tempfile.mkdtemp()
 
@@ -65,9 +73,21 @@ async def root():
         "endpoints": [
             "/ocr/text",
             "/ocr/file",
-            "/ocr/base64"
+            "/ocr/base64",
+            "/ocr/with-tts"
         ]
     }
+
+
+async def forward_to_tts(text: str, tts_endpoint: str) -> Dict:
+    """Forward extracted text to a TTS endpoint"""
+    try:
+        payload = {"text": text}
+        response = requests.post(tts_endpoint, json=payload)
+        response.raise_for_status()
+        return response.json()
+    except Exception as e:
+        return {"error": f"Failed to forward to TTS: {str(e)}"}
 
 
 @app.post("/ocr/file", response_model=OCRResponse)
@@ -75,7 +95,8 @@ async def ocr_file(
     file: UploadFile = File(...),
     book_type: str = Form("general"),
     preprocess: bool = Form(True),
-    min_confidence: float = Form(0.5)
+    min_confidence: float = Form(0.5),
+    tts_endpoint: Optional[str] = Form(None)
 ):
     if not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="File must be an image")
@@ -89,7 +110,14 @@ async def ocr_file(
         image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
         # Process with BookOCR
-        return process_image(image, book_type, preprocess, min_confidence)
+        result = process_image(image, book_type, preprocess, min_confidence)
+
+        # Forward to TTS if endpoint provided
+        if tts_endpoint:
+            tts_response = await forward_to_tts(result["text"], tts_endpoint)
+            result["tts_response"] = tts_response
+
+        return result
     except Exception as e:
         raise HTTPException(
             status_code=500, detail=f"Error processing image: {str(e)}")
@@ -105,12 +133,65 @@ async def ocr_base64(request: OCRRequest):
         image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
         # Process with BookOCR
-        return process_image(
+        result = process_image(
             image,
             request.book_type,
             request.preprocess,
             request.min_confidence
         )
+
+        # Forward to TTS if endpoint provided
+        if request.tts_endpoint:
+            tts_response = await forward_to_tts(result["text"], str(request.tts_endpoint))
+            result["tts_response"] = tts_response
+
+        return result
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, detail=f"Error processing image: {str(e)}")
+
+
+@app.post("/ocr/with-tts")
+async def ocr_with_tts(
+    file: UploadFile = File(...),
+    tts_endpoint: str = Form(...),
+    book_type: str = Form("novel"),
+    preprocess: bool = Form(True),
+    min_confidence: float = Form(0.5),
+    background_tasks: BackgroundTasks = None
+):
+    """Extract text from image and forward to TTS endpoint"""
+    # Validate file type
+    if not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="File must be an image")
+
+    # Read the image
+    contents = await file.read()
+
+    try:
+        # Convert to numpy array
+        nparr = np.frombuffer(contents, np.uint8)
+        image = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+
+        # Get text formatted for TTS
+        start_time = time.time()
+        tts_text = extractor.get_text_for_tts(
+            image,
+            book_type=book_type,
+            preprocess=preprocess,
+            min_confidence=min_confidence
+        )
+        processing_time = time.time() - start_time
+
+        # Forward to TTS endpoint
+        tts_response = await forward_to_tts(tts_text, tts_endpoint)
+
+        return {
+            "text": tts_text,
+            "processing_time": processing_time,
+            "book_type": book_type,
+            "tts_response": tts_response
+        }
     except Exception as e:
         raise HTTPException(
             status_code=500, detail=f"Error processing image: {str(e)}")
@@ -219,12 +300,21 @@ def process_image(image, book_type="general", preprocess=True, min_confidence=0.
         tts_text = extractor.get_text_for_tts(
             image,
             book_type=book_type,
-            preprocess=False, 
+            preprocess=False,
             min_confidence=min_confidence
         )
 
         regions = []
-        for bbox, text, confidence in result['results']:
+        for item in result['results']:
+            # Handle different result formats safely
+            if len(item) == 3:
+                bbox, text, confidence = item
+            elif len(item) == 2:
+                bbox, text = item
+                confidence = 1.0  # Default confidence if not provided
+            else:
+                continue  # Skip invalid result format
+
             if confidence >= min_confidence:
                 bbox_list = [[int(p[0]), int(p[1])] for p in bbox]
                 regions.append({
