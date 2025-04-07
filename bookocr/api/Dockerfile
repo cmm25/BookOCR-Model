@@ -2,30 +2,19 @@ FROM python:3.9-slim
 
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    libgl1-mesa-glx \
-    libglib2.0-0 \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy requirements first for better caching
+# Install dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install fastapi uvicorn gunicorn python-multipart requests
 
-# Copy the BookOCR package
-COPY . .
 
-# Install FastAPI and Uvicorn
-RUN pip install --no-cache-dir fastapi uvicorn python-multipart
+COPY bookocr /app/bookocr
+COPY setup.py .
 
-# Set environment variables
-ENV PYTHONPATH=/app
 
-# Preload the OCR models during image build
-RUN python -c "from core.book_text_extraction import BookTextExtractor; extractor = BookTextExtractor(languages=['en']); extractor.load_model()"
+RUN pip install -e .
 
-# Expose port
+# Pre-download EasyOCR models
+RUN python -c "from easyocr import Reader; reader = Reader(['en'])"
 EXPOSE 8000
-
-# Run the API service
-CMD ["python", "api/api_service.py"] 
+CMD ["gunicorn", "bookocr.api.api_service:app", "-w", "4", "-k", "uvicorn.workers.UvicornWorker", "-b", "0.0.0.0:8000"] 

@@ -449,7 +449,6 @@ def create_sample_image_if_needed():
 
 
 def main():
-    # Parse command line arguments
     parser = argparse.ArgumentParser(description="BookOCR Demo Script")
     parser.add_argument("--image", type=str, help="Path to book image")
     parser.add_argument(
@@ -478,8 +477,6 @@ def main():
                 "Failed to create sample image. Please provide an image path with --image."
             )
             return
-
-    # Check if the image exists
     if not os.path.exists(image_path):
         print(f"Error: Image file not found: {image_path}")
         return
