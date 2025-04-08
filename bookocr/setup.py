@@ -1,10 +1,23 @@
 from setuptools import setup, find_packages
+import os
 
-with open("README.md", "r", encoding="utf-8") as fh:
-    long_description = fh.read()
+# setup.py is located
+here = os.path.abspath(os.path.dirname(__file__))
 
-with open("requirements.txt", "r", encoding="utf-8") as fh:
-    requirements = fh.read().splitlines()
+readme_path = os.path.join(os.path.dirname(here), "README.md")
+requirements_path = os.path.join(here, "requirements.txt")
+
+try:
+    with open(readme_path, "r", encoding="utf-8") as fh:
+        long_description = fh.read()
+except FileNotFoundError:
+    long_description = "BookOCR - A specialized OCR system for extracting text from books"
+
+try:
+    with open(requirements_path, "r", encoding="utf-8") as fh:
+        requirements = fh.read().splitlines()
+except FileNotFoundError:
+    requirements = []
 
 setup(
     name="bookocr",
