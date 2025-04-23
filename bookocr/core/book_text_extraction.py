@@ -206,7 +206,7 @@ class BookTextExtractor:
                 bbox, text = result
                 confidence = 1.0  # Default confidence if not provided
             else:
-                continue  # Skip invalid results
+                continue 
 
             if confidence >= min_confidence and text.strip():
                 text_segments.append(text.strip())
@@ -225,7 +225,6 @@ class BookTextExtractor:
 
     def _format_text_for_tts(self, text: str) -> str:
         """Format text for better TTS reading"""
-        # Add period if text doesn't end with punctuation
         if text and not text[-1] in ['.', '!', '?', ':', ';']:
             text += '.'
         return text
@@ -253,9 +252,9 @@ class BookTextExtractor:
                 bbox, text, confidence = result
             elif len(result) == 2:
                 bbox, text = result
-                confidence = 1.0  # Default confidence if not provided
+                confidence = 1.0  
             else:
-                continue  # Skip invalid results
+                continue 
 
             if confidence >= min_confidence:
                 regions.append({

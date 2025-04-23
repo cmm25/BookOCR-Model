@@ -24,5 +24,4 @@ RUN python -c "from easyocr import Reader; reader = Reader(['en'])"
 
 EXPOSE 8000
 
-# Use gunicorn for production deployment
-CMD ["gunicorn", "bookocr.api.api_service:app", "-w", "4", "-k", "uvicorn.workers.UvicornWorker", "-b", "0.0.0.0:8000"] 
+CMD ["gunicorn", "bookocr.api.api_service:app", "-w", "4", "-k", "uvicorn.workers.UvicornWorker", "-b", "0.0.0.0:8000", "--timeout", "120"]

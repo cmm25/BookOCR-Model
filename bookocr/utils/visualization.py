@@ -1,24 +1,20 @@
-from core import preprocessing
+from bookocr.core import preprocessing
 import cv2
 import numpy as np
 import matplotlib.pyplot as plt
 from typing import List, Dict, Tuple, Union, Optional
 import os
 import sys
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def draw_text_regions(
-    image: np.ndarray,
-    regions: List[Dict],
-    show_confidence: bool = True,
-    confidence_threshold: float = 0.0,
-    color_map: Optional[Dict] = None,
-    transparency: float = 0.35,
-    show_text: bool = True,
-    font_scale: float = 0.5,
-    line_thickness: int = 2
-) -> np.ndarray:
+def draw_text_regions(image: np.ndarray,regions: List[Dict],show_confidence: bool = True,
+                                                confidence_threshold: float = 0.0,
+                                                color_map: Optional[Dict] = None,
+                                                transparency: float = 0.35,
+                                                show_text: bool = True,
+                                                font_scale: float = 0.5,
+                                                line_thickness: int = 2
+                                            ) -> np.ndarray:
     result = image.copy()
     if color_map is None:
         color_map = {
@@ -32,12 +28,9 @@ def draw_text_regions(
 
     # Draw each region
     for region in filtered_regions:
-        # Extract data
         bbox = np.array(region['bbox'], dtype=np.int32)
         text = region.get('text', '')
         confidence = region.get('confidence', 0.0)
-
-        # Determine color based on confidence
         if confidence >= 0.8:
             color = color_map['high']
         elif confidence >= 0.6:
@@ -57,9 +50,7 @@ def draw_text_regions(
             text_x, text_y = bbox[0][0], bbox[0][1] - 10
             if text_y < 15:
                 text_y = bbox[0][1] + 25
-            text_size, _ = cv2.getTextSize(
-                display_text, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 1
-            )
+            text_size, _ = cv2.getTextSize( display_text, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 1 )
             text_w, text_h = text_size
 
             cv2.rectangle(
@@ -85,12 +76,7 @@ def draw_text_regions(
     return result
 
 
-def visualize_preprocessing_steps(
-    image: Union[str, np.ndarray],
-    save_path: Optional[str] = None,
-    figsize: Tuple[int, int] = (15, 10),
-    dpi: int = 100
-) -> None:
+def visualize_preprocessing_steps(image: Union[str, np.ndarray], save_path: Optional[str] = None, figsize: Tuple[int, int] = (15, 10),dpi: int = 100) -> None:
     original = preprocessing.load_image(image)
     resized = original.copy()
     oriented = original.copy()
@@ -157,14 +143,10 @@ def visualize_preprocessing_steps(
         plt.show()
 
 
-def side_by_side_comparison(
-    original: np.ndarray,
-    processed: np.ndarray,
-    title: str = "Original vs. Processed",
-    save_path: Optional[str] = None,
-    figsize: Tuple[int, int] = (12, 6),
-    dpi: int = 100
-) -> None:
+def side_by_side_comparison(original: np.ndarray,processed: np.ndarray,title: str = "Original vs. Processed", save_path: Optional[str] = None,
+                            figsize: Tuple[int, int] = (12, 6),
+                            dpi: int = 100
+                        ) -> None:
     plt.figure(figsize=figsize)
     if len(original.shape) == 2:
         original_display = cv2.cvtColor(original, cv2.COLOR_GRAY2RGB)
@@ -209,12 +191,8 @@ def visualize_ocr_results(
     show_confidence: bool = True,
     min_confidence: float = 0.0
 ) -> None:
-    result = draw_text_regions(
-        image,
-        regions,
-        show_confidence=show_confidence,
-        confidence_threshold=min_confidence
-    )
+    
+    result = draw_text_regions(image,regions, show_confidence=show_confidence, confidence_threshold=min_confidence)
 
     plt.figure(figsize=figsize)
     plt.imshow(result)
@@ -236,12 +214,7 @@ def create_highlighted_image(
     show_confidence: bool = True,
     min_confidence: float = 0.0
 ) -> np.ndarray:
-    result = draw_text_regions(
-        image,
-        regions,
-        show_confidence=show_confidence,
-        confidence_threshold=min_confidence
-    )
+    result = draw_text_regions(image, regions,  show_confidence=show_confidence, confidence_threshold=min_confidence )
     if output_path:
         # Convert RGB to BGR for OpenCV
         result_bgr = cv2.cvtColor(result, cv2.COLOR_RGB2BGR)

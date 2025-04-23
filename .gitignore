@@ -5,3 +5,7 @@ sample_evaluation_*
 simulation_results
 demo_data
 output
+data
+test_api.py 
+orientation_fixed_*
+local_dev

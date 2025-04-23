@@ -28,13 +28,7 @@ def calculate_word_accuracy(ground_truth: str, predicted: str) -> float:
     return correct / len(pred_words)
 
 
-def benchmark_preprocessing_methods(
-    images_dir: str,
-    ground_truth_file: str,
-    methods: List[str] = None,
-    languages: List[str] = ["en"],
-    book_types: List[str] = None,
-) -> pd.DataFrame:
+def benchmark_preprocessing_methods(images_dir: str,ground_truth_file: str,methods: List[str] = None,languages: List[str] = ["en"], book_types: List[str] = None) -> pd.DataFrame:
     gt_data = pd.read_csv(ground_truth_file)
     gt_dict = dict(zip(gt_data["image_name"], gt_data["ground_truth"]))
 
@@ -93,16 +87,9 @@ def benchmark_preprocessing_methods(
     return pd.DataFrame(results)
 
 
-def benchmark_onnx_vs_original(
-    images_dir: str,
-    ground_truth_file: str,
-    onnx_model_dir: str,
-    languages: List[str] = ["en"],
-    book_type: str = "novel",
-) -> pd.DataFrame:
+def benchmark_onnx_vs_original(images_dir: str, ground_truth_file: str, onnx_model_dir: str,languages: List[str] = ["en"],book_type: str = "novel") -> pd.DataFrame:
     gt_data = pd.read_csv(ground_truth_file)
     gt_dict = dict(zip(gt_data["image_name"], gt_data["ground_truth"]))
-
     original_extractor = BookTextExtractor(languages=languages, verbose=False)
 
     # Initialize ONNX OCR
@@ -119,9 +106,7 @@ def benchmark_onnx_vs_original(
         if not os.path.exists(image_path):
             continue
         start_time = time.time()
-        original_text = original_extractor.get_text_for_tts(
-            image_path, preprocess=True, book_type=book_type
-        )
+        original_text = original_extractor.get_text_for_tts(image_path, preprocess=True, book_type=book_type)
         original_time = time.time() - start_time
 
         # Process with ONNX model
@@ -157,9 +142,7 @@ def benchmark_onnx_vs_original(
     return pd.DataFrame(results)
 
 
-def plot_preprocessing_comparison(
-    results_df: pd.DataFrame, output_dir: str = None
-) -> None:
+def plot_preprocessing_comparison(results_df: pd.DataFrame, output_dir: str = None) -> None:
     os.makedirs(output_dir, exist_ok=True) if output_dir else None
     plt.style.use("seaborn-v0_8-whitegrid")
     plt.rcParams.update(
@@ -190,14 +173,7 @@ def plot_preprocessing_comparison(
         book_data = agg_results[agg_results["book_type"] == book_type]
         x = np.arange(len(book_data["preprocessing"]))
         offsets = width * (i - len(book_types) / 2 + 0.5)
-        bars = ax1.bar(
-            x + offsets,
-            book_data["similarity"],
-            width,
-            label=f"{book_type} (Similarity)",
-            color=colors[i],
-            alpha=0.7,
-        )
+        bars = ax1.bar(x + offsets,book_data["similarity"],width,label=f"{book_type} (Similarity)",color=colors[i],alpha=0.7)
 
         for bar in bars:
             height = bar.get_height()
@@ -269,43 +245,22 @@ def plot_preprocessing_comparison(
     ax1.grid(True, linestyle="--", alpha=0.7)
     ax2.grid(False)
     plt.tight_layout()
-    plt.figtext(
-        0.02,
-        0.02,
-        "Higher similarity score is better. Lower processing time is better.",
-        style="italic",
-        fontsize=10,
-    )
+    plt.figtext(0.02,0.02,"Higher similarity score is better. Lower processing time is better.",style="italic",fontsize=10)
 
     if output_dir:
-        plt.savefig(
-            os.path.join(output_dir, "combined_similarity_time.png"),
-            dpi=300,
-            bbox_inches="tight",
-        )
+        plt.savefig(os.path.join(output_dir, "combined_similarity_time.png"), dpi=300,bbox_inches="tight")
         plt.close()
     else:
         plt.show()
 
     # 2. ENHANCED: Word accuracy with error bars
     plt.figure(figsize=(14, 8))
-    error_data = (
-        results_df.groupby(["book_type", "preprocessing"])
-        .agg({"word_accuracy": ["mean", "std"]})
-        .reset_index()
-    )
+    error_data = (results_df.groupby(["book_type", "preprocessing"]).agg({"word_accuracy": ["mean", "std"]}).reset_index())
     error_data.columns = ["book_type", "preprocessing", "mean", "std"]
     error_data["std"] = error_data["std"].fillna(0)
 
     # Create grouped bar chart with error bars by book type
-    ax = sns.barplot(
-        x="preprocessing",
-        y="word_accuracy",
-        hue="book_type",
-        data=agg_results,
-        palette=colors,
-        alpha=0.8,
-    )
+    ax = sns.barplot(x="preprocessing",y="word_accuracy",hue="book_type",data=agg_results,palette=colors,alpha=0.8)
     for i, book_type in enumerate(agg_results["book_type"].unique()):
         book_data = agg_results[agg_results["book_type"] == book_type]
         err_data = error_data[error_data["book_type"] == book_type]
@@ -323,9 +278,7 @@ def plot_preprocessing_comparison(
                 elinewidth=1.5,
             )
 
-    plt.title(
-        "Word Accuracy by Preprocessing Method and Book Type", fontweight="bold", pad=20
-    )
+    plt.title("Word Accuracy by Preprocessing Method and Book Type", fontweight="bold", pad=20)
     plt.xlabel("Preprocessing Method", fontweight="bold")
     plt.ylabel("Word Accuracy", fontweight="bold")
     plt.xticks(rotation=45, ha="right")
@@ -345,11 +298,7 @@ def plot_preprocessing_comparison(
     plt.tight_layout()
 
     if output_dir:
-        plt.savefig(
-            os.path.join(output_dir, "word_accuracy_by_preprocessing.png"),
-            dpi=300,
-            bbox_inches="tight",
-        )
+        plt.savefig( os.path.join(output_dir, "word_accuracy_by_preprocessing.png"), dpi=300, bbox_inches="tight")
         plt.close()
     else:
         plt.show()
@@ -357,14 +306,7 @@ def plot_preprocessing_comparison(
     # 3. ENHANCED: Processing time comparison with clearer visualization
     plt.figure(figsize=(14, 8))
     sns.set_color_codes("pastel")
-    time_plot = sns.barplot(
-        y="preprocessing",
-        x="processing_time",
-        hue="book_type",
-        data=agg_results,
-        orient="h",
-        palette=colors,
-    )
+    time_plot = sns.barplot(y="preprocessing",x="processing_time", hue="book_type", data=agg_results,orient="h", palette=colors)
     for i, bar in enumerate(time_plot.patches):
         time_plot.text(
             bar.get_width() + 0.1,
@@ -382,11 +324,7 @@ def plot_preprocessing_comparison(
     plt.tight_layout()
 
     if output_dir:
-        plt.savefig(
-            os.path.join(output_dir, "processing_time_by_preprocessing.png"),
-            dpi=300,
-            bbox_inches="tight",
-        )
+        plt.savefig(os.path.join(output_dir, "processing_time_by_preprocessing.png"),dpi=300,bbox_inches="tight")
         plt.close()
     else:
         plt.show()
@@ -419,43 +357,23 @@ def plot_preprocessing_comparison(
             values += values[:1]  # Close the polygon
 
             # Plot values
-            ax.plot(
-                angles,
-                values,
-                linewidth=2,
-                linestyle="solid",
-                label=method,
-                color=plt.cm.tab10(i),
-            )
+            ax.plot(angles,values,linewidth=2,linestyle="solid",label=method,color=plt.cm.tab10(i))
             ax.fill(angles, values, alpha=0.1, color=plt.cm.tab10(i))
         ax.set_title(f"Book Type: {book_type}", size=15, fontweight="bold", pad=20)
         ax.legend(loc="upper right", bbox_to_anchor=(0.1, 0.1))
 
     plt.tight_layout()
-    plt.suptitle(
-        "Preprocessing Methods Comparison (Radar Chart)",
-        fontsize=18,
-        fontweight="bold",
-        y=1.05,
-    )
+    plt.suptitle("Preprocessing Methods Comparison (Radar Chart)",fontsize=18,fontweight="bold",y=1.05)
 
     if output_dir:
-        plt.savefig(
-            os.path.join(output_dir, "preprocessing_radar_chart.png"),
-            dpi=300,
-            bbox_inches="tight",
-        )
+        plt.savefig( os.path.join(output_dir, "preprocessing_radar_chart.png"),  dpi=300, bbox_inches="tight", )
         plt.close()
     else:
         plt.show()
 
     # 5. NEW: Heatmap showing correlation between metrics
     plt.figure(figsize=(10, 8))
-    pivot_data = radar_data.pivot_table(
-        index="preprocessing",
-        columns="book_type",
-        values=["similarity", "word_accuracy", "time_score"],
-    )
+    pivot_data = radar_data.pivot_table(index="preprocessing",columns="book_type",values=["similarity", "word_accuracy", "time_score"])
     sns.heatmap(pivot_data, annot=True, cmap="YlGnBu", linewidths=0.5, fmt=".2f")
 
     plt.title("Performance Metrics Heatmap", fontweight="bold", pad=20)
@@ -500,12 +418,8 @@ def plot_preprocessing_comparison(
             )
 
     # Add reference lines for better interpretation
-    plt.axhline(
-        y=agg_results["similarity"].mean(), color="gray", linestyle="--", alpha=0.5
-    )
-    plt.axvline(
-        x=agg_results["processing_time"].mean(), color="gray", linestyle="--", alpha=0.5
-    )
+    plt.axhline(y=agg_results["similarity"].mean(), color="gray", linestyle="--", alpha=0.5)
+    plt.axvline(x=agg_results["processing_time"].mean(), color="gray", linestyle="--", alpha=0.5)
     plt.figtext(
         0.15,
         0.02,
@@ -514,25 +428,16 @@ def plot_preprocessing_comparison(
         style="italic",
     )
 
-    plt.title(
-        "Accuracy vs. Speed Trade-off by Preprocessing Method",
-        fontweight="bold",
-        pad=20,
-    )
+    plt.title("Accuracy vs. Speed Trade-off by Preprocessing Method",fontweight="bold",pad=20)
     plt.xlabel("Processing Time (seconds)", fontweight="bold")
     plt.ylabel("Text Similarity Score", fontweight="bold")
     plt.legend(title="Book Type", loc="best", fancybox=True, shadow=True)
     plt.grid(True, linestyle="--", alpha=0.7)
-    quadrant_props = dict(
-        boxstyle="round,pad=0.3", fc="azure", ec="steelblue", alpha=0.8
-    )
+    quadrant_props = dict(boxstyle="round,pad=0.3", fc="azure", ec="steelblue", alpha=0.8)
     plt.annotate(
         "BEST\n(High accuracy, Low time)",
         xy=(agg_results["processing_time"].min(), agg_results["similarity"].max()),
-        xytext=(
-            agg_results["processing_time"].min() + 0.2,
-            agg_results["similarity"].max() - 0.02,
-        ),
+        xytext=( agg_results["processing_time"].min() + 0.2, agg_results["similarity"].max() - 0.02,),
         bbox=quadrant_props,
         ha="left",
     )
@@ -540,11 +445,7 @@ def plot_preprocessing_comparison(
     plt.tight_layout()
 
     if output_dir:
-        plt.savefig(
-            os.path.join(output_dir, "accuracy_speed_tradeoff.png"),
-            dpi=300,
-            bbox_inches="tight",
-        )
+        plt.savefig(os.path.join(output_dir, "accuracy_speed_tradeoff.png"),dpi=300,bbox_inches="tight")
         plt.close()
     else:
         plt.show()
@@ -565,21 +466,11 @@ def plot_onnx_comparison(results_df: pd.DataFrame, output_dir: str = None) -> No
         }
     )
     palette = {"Original": "#3498db", "ONNX": "#2ecc71"}
-    agg_results = (
-        results_df.groupby("model")
-        .agg({"similarity": "mean", "processing_time": "mean", "speedup": "mean"})
-        .reset_index()
-    )
+    agg_results = (results_df.groupby("model").agg({"similarity": "mean", "processing_time": "mean", "speedup": "mean"}).reset_index())
 
     # 1. ENHANCED: Combined bar and line chart for accuracy and time
     fig, ax1 = plt.subplots(figsize=(14, 8))
-    bars = ax1.bar(
-        agg_results["model"],
-        agg_results["similarity"],
-        width=0.6,
-        color=[palette[m] for m in agg_results["model"]],
-        alpha=0.8,
-    )
+    bars = ax1.bar(agg_results["model"], agg_results["similarity"], width=0.6,color=[palette[m] for m in agg_results["model"]], alpha=0.8)                   
     for bar in bars:
         height = bar.get_height()
         ax1.annotate(
@@ -624,27 +515,15 @@ def plot_onnx_comparison(results_df: pd.DataFrame, output_dir: str = None) -> No
     ax2.tick_params(axis="y", colors="red")
 
     # Add title and styling
-    plt.title(
-        "Model Comparison: Accuracy vs. Processing Time", fontweight="bold", pad=20
-    )
+    plt.title("Model Comparison: Accuracy vs. Processing Time", fontweight="bold", pad=20)
     ax1.set_xlabel("")
-    plt.figtext(
-        0.15,
-        0.02,
-        "Higher similarity score is better. Lower processing time is better.",
-        style="italic",
-        fontsize=10,
-    )
+    plt.figtext(0.15, 0.02,"Higher similarity score is better. Lower processing time is better.",style="italic",fontsize=10)
     ax2.legend(loc="upper center", bbox_to_anchor=(0.75, -0.08))
     ax1.grid(True, linestyle="--", alpha=0.7)
     plt.tight_layout()
 
     if output_dir:
-        plt.savefig(
-            os.path.join(output_dir, "onnx_combined_comparison.png"),
-            dpi=300,
-            bbox_inches="tight",
-        )
+        plt.savefig( os.path.join(output_dir, "onnx_combined_comparison.png"),dpi=300,bbox_inches="tight")
         plt.close()
     else:
         plt.show()
@@ -652,14 +531,10 @@ def plot_onnx_comparison(results_df: pd.DataFrame, output_dir: str = None) -> No
     # 2. ENHANCED: Side-by-side bar charts with percentage differences
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 7))
     original_similarity = agg_results[agg_results["model"] == "Original"]["similarity"].values[0]
-    onnx_similarity = agg_results[agg_results["model"] == "ONNX"]["similarity"].values[
-        0
-    ]
+    onnx_similarity = agg_results[agg_results["model"] == "ONNX"]["similarity"].values[0]
     similarity_change = ((onnx_similarity / original_similarity) - 1) * 100
 
-    original_time = agg_results[agg_results["model"] == "Original"][
-        "processing_time"
-    ].values[0]
+    original_time = agg_results[agg_results["model"] == "Original"]["processing_time"].values[0]
     onnx_time = agg_results[agg_results["model"] == "ONNX"]["processing_time"].values[0]
     time_change = ((onnx_time / original_time) - 1) * 100
 
@@ -707,12 +582,7 @@ def plot_onnx_comparison(results_df: pd.DataFrame, output_dir: str = None) -> No
     ax1.grid(axis="y", linestyle="--", alpha=0.7)
 
     # 2.2 Processing time comparison
-    bars2 = ax2.bar(
-        agg_results["model"],
-        agg_results["processing_time"],
-        width=0.6,
-        color=[palette[m] for m in agg_results["model"]],
-    )
+    bars2 = ax2.bar( agg_results["model"], agg_results["processing_time"], width=0.6,color=[palette[m] for m in agg_results["model"]])
     for bar in bars2:
         height = bar.get_height()
         ax2.annotate(
@@ -770,9 +640,7 @@ def plot_onnx_comparison(results_df: pd.DataFrame, output_dir: str = None) -> No
     norm_speedup = min(onnx_speedup / 5, 1.0)
     color_idx = int(norm_speedup * 99)
 
-    bar = ax.bar(
-        ["ONNX Speedup"], [onnx_speedup], width=0.5, color=colors[color_idx], alpha=0.8
-    )
+    bar = ax.bar(["ONNX Speedup"], [onnx_speedup], width=0.5, color=colors[color_idx], alpha=0.8)
     ax.axhline(y=1, color="red", linestyle="--", label="Original Speed")
     ax.annotate(
         f"{onnx_speedup:.2f}x faster",
@@ -822,22 +690,15 @@ def plot_onnx_comparison(results_df: pd.DataFrame, output_dir: str = None) -> No
 
     # Add explanatory annotation
     if onnx_speedup > 1:
-        message = (
-            f"The ONNX model is {onnx_speedup:.2f}x faster than the original model."
-        )
+        message = (f"The ONNX model is {onnx_speedup:.2f}x faster than the original model.")
     else:
-        message = (
-            f"The ONNX model is {1/onnx_speedup:.2f}x slower than the original model."
-        )
-
+        message = ( f"The ONNX model is {1/onnx_speedup:.2f}x slower than the original model." )
     plt.figtext(0.15, 0.02, message, fontsize=10, style="italic")
 
     plt.tight_layout()
 
     if output_dir:
-        plt.savefig(
-            os.path.join(output_dir, "onnx_speedup.png"), dpi=300, bbox_inches="tight"
-        )
+        plt.savefig( os.path.join(output_dir, "onnx_speedup.png"), dpi=300, bbox_inches="tight")
         plt.close()
     else:
         plt.show()
@@ -853,31 +714,9 @@ def plot_onnx_comparison(results_df: pd.DataFrame, output_dir: str = None) -> No
     Z = 1 / Y
     CS = plt.contourf(X, Y, Z, levels=speedup_levels, cmap="YlGnBu", alpha=0.4)
     plt.colorbar(CS, label="Speedup Factor")
-    original = plt.scatter(
-        original_similarity,
-        1,
-        s=200,
-        color="blue",
-        marker="o",
-        label="Original Model",
-        zorder=5,
-    )
-    onnx = plt.scatter(
-        onnx_similarity,
-        onnx_time / original_time,
-        s=200,
-        color="green",
-        marker="*",
-        label="ONNX Model",
-        zorder=5,
-    )
-    plt.annotate(
-        "",
-        xy=(onnx_similarity, onnx_time / original_time),
-        xytext=(original_similarity, 1),
-        arrowprops=dict(facecolor="gray", shrink=0.05, width=2, headwidth=10),
-        zorder=4,
-    )
+    original = plt.scatter( original_similarity,1, s=200, color="blue", marker="o", label="Original Model", zorder=5)
+    onnx = plt.scatter( onnx_similarity, onnx_time / original_time,s=200,color="green",marker="*", label="ONNX Model", zorder=5)
+    plt.annotate( "", xy=(onnx_similarity, onnx_time / original_time), xytext=(original_similarity, 1),arrowprops=dict(facecolor="gray", shrink=0.05, width=2, headwidth=10), zorder=4)
 
     # Add labels
     plt.title("Accuracy vs. Performance Trade-off", fontweight="bold", pad=20)
@@ -889,10 +728,7 @@ def plot_onnx_comparison(results_df: pd.DataFrame, output_dir: str = None) -> No
     # Add explanation
     plt.annotate(
         f"Trade-off: {similarity_change:+.2f}% similarity, {time_change:+.2f}% time",
-        xy=(
-            (original_similarity + onnx_similarity) / 2,
-            (1 + onnx_time / original_time) / 2,
-        ),
+        xy=((original_similarity + onnx_similarity) / 2,(1 + onnx_time / original_time) / 2),
         xytext=(20, -20),
         textcoords="offset points",
         ha="center",
@@ -904,19 +740,13 @@ def plot_onnx_comparison(results_df: pd.DataFrame, output_dir: str = None) -> No
     plt.tight_layout()
 
     if output_dir:
-        plt.savefig(
-            os.path.join(output_dir, "onnx_tradeoff.png"), dpi=300, bbox_inches="tight"
-        )
+        plt.savefig( os.path.join(output_dir, "onnx_tradeoff.png"), dpi=300, bbox_inches="tight" )
         plt.close()
     else:
         plt.show()
 
 
-def generate_evaluation_report(
-    results_df: pd.DataFrame,
-    onnx_results_df: pd.DataFrame = None,
-    output_dir: str = "evaluation_results",
-) -> str:
+def generate_evaluation_report( results_df: pd.DataFrame, onnx_results_df: pd.DataFrame = None, output_dir: str = "evaluation_results") -> str:
     """
     Generate a comprehensive HTML evaluation report with improved styling and organization.
 
@@ -1156,7 +986,7 @@ def generate_evaluation_report(
         </header>
         
         <div class="section">
-            <h2>Executive Summary</h2>
+            <h2>Summary</h2>
             <div class="highlight-box">
                 <p>This report presents the evaluation results of the BookOCR system across different preprocessing methods and book types. The analysis provides insights into the most effective preprocessing techniques for various book types and compares performance metrics.</p>
             </div>
@@ -1173,14 +1003,11 @@ def generate_evaluation_report(
                     <th>Best Preprocessing Method</th>
                     <th>Average Similarity Score</th>
                 </tr>
-"""
+            """
         )
 
         for book_type, method in best_methods.items():
-            avg_similarity = results_df[
-                (results_df["book_type"] == book_type)
-                & (results_df["preprocessing"] == method)
-            ]["similarity"].mean()
+            avg_similarity = results_df[ (results_df["book_type"] == book_type) & (results_df["preprocessing"] == method)]["similarity"].mean()
 
             f.write(
                 f"""
@@ -1189,7 +1016,7 @@ def generate_evaluation_report(
                     <td>{method}</td>
                     <td>{avg_similarity:.4f}</td>
                 </tr>
-"""
+            """
             )
 
         f.write(
@@ -1341,19 +1168,10 @@ def generate_evaluation_report(
 
         # Add ONNX conclusions if available
         if onnx_results_df is not None and not onnx_results_df.empty:
-            onnx_speedup = onnx_results_df[onnx_results_df["model"] == "ONNX"][
-                "speedup"
-            ].mean()
-            onnx_similarity = onnx_results_df[onnx_results_df["model"] == "ONNX"][
-                "similarity"
-            ].mean()
-            original_similarity = onnx_results_df[
-                onnx_results_df["model"] == "Original"
-            ]["similarity"].mean()
-
-            accuracy_change = (
-                (onnx_similarity - original_similarity) / original_similarity * 100
-            )
+            onnx_speedup = onnx_results_df[onnx_results_df["model"] == "ONNX"]["speedup"].mean()
+            onnx_similarity = onnx_results_df[onnx_results_df["model"] == "ONNX"][ "similarity"].mean()
+            original_similarity = onnx_results_df[  onnx_results_df["model"] == "Original"]["similarity"].mean()
+            accuracy_change = ( (onnx_similarity - original_similarity) / original_similarity * 100 )
 
             badge_class = "badge-success" if accuracy_change >= -1 else "badge-warning"
 
@@ -1369,21 +1187,20 @@ def generate_evaluation_report(
             )
         f.write(
             """
-                <li>
-                    For general use cases, the adaptive threshold preprocessing method provides the best balance between accuracy and processing time across different book types.
-                </li>
-            </ul>
-        </div>
-        
-        <footer>
-            <p>Generated on: <script>document.write(new Date().toLocaleDateString())</script></p>
-            <p>BookOCR Evaluation Framework</p>
-        </footer>
-    </div>
-</body>
-</html>
-"""
-        )
+                    <li>
+                        For general use cases, the adaptive threshold preprocessing method provides the best balance between accuracy and processing time across different book types.
+                    </li>
+                </ul>
+            </div>
+            
+            <footer>
+                <p>Generated on: <script>document.write(new Date().toLocaleDateString())</script></p>
+                <p>BookOCR Evaluation Framework</p>
+            </footer>
+                </div>
+            </body>
+        </html>
+        """)
 
     return report_path
 
@@ -1402,9 +1219,7 @@ if __name__ == "__main__":
         "--output", default="evaluation_results", help="Output directory for results"
     )
     parser.add_argument("--onnx_model_dir", help="Directory containing ONNX models")
-    parser.add_argument(
-        "--languages", default="en", help="Languages to use, comma-separated"
-    )
+    parser.add_argument( "--languages", default="en", help="Languages to use, comma-separated")
 
     args = parser.parse_args()
 
@@ -1412,22 +1227,12 @@ if __name__ == "__main__":
     languages = args.languages.split(",")
 
     print("Running preprocessing benchmark...")
-    results = benchmark_preprocessing_methods(
-        images_dir=args.images, ground_truth_file=args.ground_truth, languages=languages
-    )
+    results = benchmark_preprocessing_methods(images_dir=args.images, ground_truth_file=args.ground_truth, languages=languages)
     onnx_results = None
     if args.onnx_model_dir:
         print("Running ONNX comparison...")
-        onnx_results = benchmark_onnx_vs_original(
-            images_dir=args.images,
-            ground_truth_file=args.ground_truth,
-            onnx_model_dir=args.onnx_model_dir,
-            languages=languages,
-        )
+        onnx_results = benchmark_onnx_vs_original( images_dir=args.images,ground_truth_file=args.ground_truth,onnx_model_dir=args.onnx_model_dir,languages=languages)
 
     print("Generating evaluation report...")
-    report_path = generate_evaluation_report(
-        results_df=results, onnx_results_df=onnx_results, output_dir=args.output
-    )
-
+    report_path = generate_evaluation_report( results_df=results, onnx_results_df=onnx_results, output_dir=args.output)
     print(f"Evaluation complete! Report saved to: {report_path}")

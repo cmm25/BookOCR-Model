@@ -15,12 +15,24 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, HttpUrl
 import uvicorn
 import time
+import logging
+
+from bookocr.api.ocr_ssml_endpoint import router as ocr_ssml_router
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger("bookocr_api")
 
 app = FastAPI(
     title="BookOCR API",
     description="API for extracting text from book images and forwarding to TTS",
     version="0.1.0"
 )
+
+app.include_router(ocr_ssml_router)
 
 extractor = BookTextExtractor(
     languages=['en'],
@@ -74,7 +86,8 @@ async def root():
             "/ocr/text",
             "/ocr/file",
             "/ocr/base64",
-            "/ocr/with-tts"
+            "/ocr/with-tts",
+            "/ocr/ssml"  
         ]
     }
 
@@ -98,27 +111,41 @@ async def ocr_file(
     min_confidence: float = Form(0.5),
     tts_endpoint: Optional[str] = Form(None)
 ):
+    logger.info(f"Received file upload request: {file.filename}")
+    logger.info(
+        f"Parameters: book_type={book_type}, preprocess={preprocess}, min_confidence={min_confidence}")
+
     if not file.content_type.startswith("image/"):
+        logger.error(f"Invalid file type: {file.content_type}")
         raise HTTPException(status_code=400, detail="File must be an image")
 
     contents = await file.read()
+    logger.info(f"Read {len(contents)} bytes from uploaded file")
 
     try:
         # Convert to numpy array
         nparr = np.frombuffer(contents, np.uint8)
         image = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
         image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        logger.info(f"Image dimensions: {image.shape}")
 
         # Process with BookOCR
+        logger.info("Starting OCR processing...")
         result = process_image(image, book_type, preprocess, min_confidence)
+        logger.info(f"OCR completed in {result['processing_time']} seconds")
+        logger.info(f"Extracted {len(result['text'])} characters")
+        logger.info(f"Found {result['regions_count']} text regions")
 
         # Forward to TTS if endpoint provided
         if tts_endpoint:
+            logger.info(f"Forwarding to TTS endpoint: {tts_endpoint}")
             tts_response = await forward_to_tts(result["text"], tts_endpoint)
             result["tts_response"] = tts_response
+            logger.info("TTS forwarding completed")
 
         return result
     except Exception as e:
+        logger.error(f"Error processing image: {str(e)}", exc_info=True)
         raise HTTPException(
             status_code=500, detail=f"Error processing image: {str(e)}")
 
@@ -290,12 +317,10 @@ def process_image(image, book_type="general", preprocess=True, min_confidence=0.
     """Process an image with BookOCR and return standardized results"""
     try:
         start_time = time.time()
+        logger.info(f"Starting image processing with book_type={book_type}")
+
         result = extractor.extract_text(
-            image,
-            book_type=book_type,
-            preprocess=preprocess,
-            return_details=True
-        )
+            image, book_type=book_type, preprocess=preprocess, return_details=True)
 
         tts_text = extractor.get_text_for_tts(
             image,
@@ -306,14 +331,13 @@ def process_image(image, book_type="general", preprocess=True, min_confidence=0.
 
         regions = []
         for item in result['results']:
-            # Handle different result formats safely
             if len(item) == 3:
                 bbox, text, confidence = item
             elif len(item) == 2:
                 bbox, text = item
-                confidence = 1.0  # Default confidence if not provided
+                confidence = 1.0
             else:
-                continue  # Skip invalid result format
+                continue
 
             if confidence >= min_confidence:
                 bbox_list = [[int(p[0]), int(p[1])] for p in bbox]
@@ -323,14 +347,20 @@ def process_image(image, book_type="general", preprocess=True, min_confidence=0.
                     "bbox": bbox_list
                 })
 
+        processing_time = time.time() - start_time
+        logger.info(f"Processed image in {processing_time:.2f} seconds")
+        logger.info(
+            f"Found {len(regions)} text regions with confidence >= {min_confidence}")
+
         return {
             "text": tts_text,
-            "processing_time": result['processing_time'],
+            "processing_time": processing_time,
             "regions": regions,
             "book_type": book_type,
             "regions_count": len(regions)
         }
     except Exception as e:
+        logger.error(f"Error in process_image: {str(e)}", exc_info=True)
         raise HTTPException(
             status_code=500, detail=f"Error processing image: {str(e)}")
 
@@ -342,7 +372,6 @@ def cleanup():
     shutil.rmtree(TEMP_DIR, ignore_errors=True)
 
 
-# Run the API server
 if __name__ == "__main__":
     print("Loading OCR model...")
     extractor.load_model()
@@ -350,8 +379,8 @@ if __name__ == "__main__":
 
     # Run server
     uvicorn.run(
-        "api_service:app",
+        "bookocr.api.api_service:app",
         host="0.0.0.0",
         port=8000,
-        reload=False
+        reload=True
     )
