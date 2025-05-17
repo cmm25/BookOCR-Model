@@ -71,9 +71,12 @@ class OCRResponse(BaseModel):
     book_type: str
     regions_count: int
     tts_response: Optional[Dict] = None
+    result_id: Optional[str] = None
 
 
 TEMP_DIR = tempfile.mkdtemp()
+RESULTS_DIR = os.path.join(TEMP_DIR, "results")
+os.makedirs(RESULTS_DIR, exist_ok=True)
 
 
 @app.get("/")
@@ -83,11 +86,17 @@ async def root():
         "message": "BookOCR API Service",
         "docs": "/docs",
         "endpoints": [
-            "/ocr/text",
-            "/ocr/file",
-            "/ocr/base64",
-            "/ocr/with-tts",
-            "/ocr/ssml"  
+            "/ocr/text (GET and POST)",
+            "/ocr/file (GET and POST)",
+            "/ocr/base64 (POST)",
+            "/ocr/with-tts (GET and POST)",
+            "/ocr/visualize (GET and POST)",
+            "/ocr/ssml (GET and POST)",
+            "/ocr/ssml-raw (GET and POST)",
+            "/ocr/results/{result_id} (GET)",
+            "/ocr/results/{result_id}/ssml (GET)",
+            "/ocr/results/{result_id}/ssml-raw (GET)"
+
         ]
     }
 
@@ -101,6 +110,39 @@ async def forward_to_tts(text: str, tts_endpoint: str) -> Dict:
         return response.json()
     except Exception as e:
         return {"error": f"Failed to forward to TTS: {str(e)}"}
+
+
+def save_result_to_json(result: dict) -> str:
+    """Save OCR result to a JSON file and return the result ID"""
+    result_id = str(uuid.uuid4())
+    result_with_id = {**result, "result_id": result_id}
+
+    # Save to JSON file
+    result_path = os.path.join(RESULTS_DIR, f"{result_id}.json")
+    with open(result_path, 'w') as f:
+        json.dump(result_with_id, f)
+
+    logger.info(f"Saved OCR result to {result_path}")
+    return result_id
+
+
+@app.get("/ocr/results/{result_id}", response_model=OCRResponse)
+async def get_ocr_result(result_id: str):
+    """Retrieve OCR results by ID"""
+    result_path = os.path.join(RESULTS_DIR, f"{result_id}.json")
+
+    if not os.path.exists(result_path):
+        raise HTTPException(
+            status_code=404, detail=f"Result with ID {result_id} not found")
+
+    try:
+        with open(result_path, 'r') as f:
+            result = json.load(f)
+        return result
+    except Exception as e:
+        logger.error(f"Error reading result file: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Error retrieving result: {str(e)}")
 
 
 @app.post("/ocr/file", response_model=OCRResponse)
@@ -136,6 +178,10 @@ async def ocr_file(
         logger.info(f"Extracted {len(result['text'])} characters")
         logger.info(f"Found {result['regions_count']} text regions")
 
+        # Save result to JSON file and get ID
+        result_id = save_result_to_json(result)
+        result["result_id"] = result_id
+
         # Forward to TTS if endpoint provided
         if tts_endpoint:
             logger.info(f"Forwarding to TTS endpoint: {tts_endpoint}")
@@ -166,6 +212,10 @@ async def ocr_base64(request: OCRRequest):
             request.preprocess,
             request.min_confidence
         )
+
+        # Save result to JSON file and get ID
+        result_id = save_result_to_json(result)
+        result["result_id"] = result_id
 
         # Forward to TTS if endpoint provided
         if request.tts_endpoint:
@@ -213,12 +263,20 @@ async def ocr_with_tts(
         # Forward to TTS endpoint
         tts_response = await forward_to_tts(tts_text, tts_endpoint)
 
-        return {
+        result = {
             "text": tts_text,
             "processing_time": processing_time,
             "book_type": book_type,
-            "tts_response": tts_response
+            "tts_response": tts_response,
+            "regions": [],
+            "regions_count": 0
         }
+
+        # Save result to JSON file and get ID
+        result_id = save_result_to_json(result)
+        result["result_id"] = result_id
+
+        return result
     except Exception as e:
         raise HTTPException(
             status_code=500, detail=f"Error processing image: {str(e)}")
@@ -253,11 +311,19 @@ async def ocr_text_only(
         )
         processing_time = time.time() - start_time
 
-        return {
+        result = {
             "text": tts_text,
             "processing_time": processing_time,
-            "book_type": book_type
+            "book_type": book_type,
+            "regions": [],
+            "regions_count": 0
         }
+
+        # Save result to JSON file and get ID
+        result_id = save_result_to_json(result)
+        result["result_id"] = result_id
+
+        return result
     except Exception as e:
         raise HTTPException(
             status_code=500, detail=f"Error processing image: {str(e)}")
@@ -370,6 +436,209 @@ def cleanup():
     """Remove temporary files on shutdown"""
     import shutil
     shutil.rmtree(TEMP_DIR, ignore_errors=True)
+
+
+@app.get("/ocr/file", response_model=OCRResponse)
+async def ocr_file_get(
+    book_type: str = "general",
+    preprocess: bool = True,
+    min_confidence: float = 0.5,
+    tts_endpoint: Optional[str] = None,
+    file_path: str = None
+):
+    logger.info(f"Received GET file request with path: {file_path}")
+    logger.info(
+        f"Parameters: book_type={book_type}, preprocess={preprocess}, min_confidence={min_confidence}")
+
+    if not file_path:
+        raise HTTPException(
+            status_code=400, detail="file_path parameter is required")
+
+    try:
+        if not os.path.exists(file_path):
+            raise HTTPException(
+                status_code=404, detail=f"File not found: {file_path}")
+
+        # Read image file
+        image = cv2.imread(file_path)
+        if image is None:
+            raise HTTPException(
+                status_code=400, detail="Unable to read image file")
+
+        image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        logger.info(f"Image dimensions: {image.shape}")
+
+        # Process with BookOCR
+        logger.info("Starting OCR processing...")
+        result = process_image(image, book_type, preprocess, min_confidence)
+        logger.info(f"OCR completed in {result['processing_time']} seconds")
+        logger.info(f"Extracted {len(result['text'])} characters")
+        logger.info(f"Found {result['regions_count']} text regions")
+
+        # Forward to TTS if endpoint provided
+        if tts_endpoint:
+            logger.info(f"Forwarding to TTS endpoint: {tts_endpoint}")
+            tts_response = await forward_to_tts(result["text"], tts_endpoint)
+            result["tts_response"] = tts_response
+            logger.info("TTS forwarding completed")
+
+        return result
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error processing image: {str(e)}", exc_info=True)
+        raise HTTPException(
+            status_code=500, detail=f"Error processing image: {str(e)}")
+
+
+@app.get("/ocr/text")
+async def ocr_text_only_get(
+    file_path: str,
+    book_type: str = "novel",
+    preprocess: bool = True,
+    min_confidence: float = 0.5
+):
+    logger.info(f"Received GET text request with path: {file_path}")
+
+    if not file_path:
+        raise HTTPException(
+            status_code=400, detail="file_path parameter is required")
+
+    try:
+        if not os.path.exists(file_path):
+            raise HTTPException(
+                status_code=404, detail=f"File not found: {file_path}")
+
+        # Read image file
+        image = cv2.imread(file_path)
+        if image is None:
+            raise HTTPException(
+                status_code=400, detail="Unable to read image file")
+
+        # Get text formatted for TTS
+        start_time = time.time()
+        tts_text = extractor.get_text_for_tts(
+            image,
+            book_type=book_type,
+            preprocess=preprocess,
+            min_confidence=min_confidence
+        )
+        processing_time = time.time() - start_time
+
+        return {
+            "text": tts_text,
+            "processing_time": processing_time,
+            "book_type": book_type
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, detail=f"Error processing image: {str(e)}")
+
+
+@app.get("/ocr/with-tts")
+async def ocr_with_tts_get(
+    file_path: str,
+    tts_endpoint: str,
+    book_type: str = "novel",
+    preprocess: bool = True,
+    min_confidence: float = 0.5
+):
+    """Extract text from image and forward to TTS endpoint (GET method)"""
+    logger.info(f"Received GET with-tts request with path: {file_path}")
+
+    if not file_path:
+        raise HTTPException(
+            status_code=400, detail="file_path parameter is required")
+
+    try:
+        if not os.path.exists(file_path):
+            raise HTTPException(
+                status_code=404, detail=f"File not found: {file_path}")
+
+        # Read image file
+        image = cv2.imread(file_path)
+        if image is None:
+            raise HTTPException(
+                status_code=400, detail="Unable to read image file")
+
+        # Get text formatted for TTS
+        start_time = time.time()
+        tts_text = extractor.get_text_for_tts(
+            image,
+            book_type=book_type,
+            preprocess=preprocess,
+            min_confidence=min_confidence
+        )
+        processing_time = time.time() - start_time
+
+        # Forward to TTS endpoint
+        tts_response = await forward_to_tts(tts_text, tts_endpoint)
+
+        return {
+            "text": tts_text,
+            "processing_time": processing_time,
+            "book_type": book_type,
+            "tts_response": tts_response
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, detail=f"Error processing image: {str(e)}")
+
+
+@app.get("/ocr/visualize")
+async def visualize_ocr_get(
+    file_path: str,
+    book_type: str = "general",
+    preprocess: bool = True,
+    min_confidence: float = 0.5,
+    show_confidence: bool = True
+):
+    logger.info(f"Received GET visualize request with path: {file_path}")
+
+    if not file_path:
+        raise HTTPException(
+            status_code=400, detail="file_path parameter is required")
+
+    try:
+        if not os.path.exists(file_path):
+            raise HTTPException(
+                status_code=404, detail=f"File not found: {file_path}")
+
+        # Read image file
+        image = cv2.imread(file_path)
+        if image is None:
+            raise HTTPException(
+                status_code=400, detail="Unable to read image file")
+
+        # Extract regions
+        regions = extractor.get_regions_and_confidences(
+            image,
+            book_type=book_type,
+            preprocess=preprocess,
+            min_confidence=min_confidence
+        )
+
+        # Create annotated image
+        annotated = extractor.create_annotated_image(
+            image,
+            regions=regions,
+            show_confidence=show_confidence
+        )
+
+        # Create a temporary file for the annotated image
+        output_filename = f"{TEMP_DIR}/{uuid.uuid4()}.jpg"
+        annotated_bgr = cv2.cvtColor(annotated, cv2.COLOR_RGB2BGR)
+        cv2.imwrite(output_filename, annotated_bgr)
+
+        # Return the file
+        return FileResponse(
+            output_filename,
+            media_type="image/jpeg",
+            filename="ocr_result.jpg"
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, detail=f"Error processing image: {str(e)}")
 
 
 if __name__ == "__main__":
