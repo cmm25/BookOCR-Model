@@ -1,14 +1,17 @@
 import os
 import logging
 import time
+import sys
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, BackgroundTasks, Response
 from pydantic import BaseModel
-from typing import Dict, Optional, Any, List
+from typing import Dict, Optional, Any, List, Union
 import numpy as np
 import cv2
 import requests
 import json
 import uuid
+import tempfile
+from pathlib import Path
 
 # Import the tts_formatter utility
 from bookocr.utils.tts_formatter import format_ocr_for_tts
@@ -44,8 +47,16 @@ def get_extractor():
 
 
 def get_results_dir():
-    from bookocr.api import api_service
-    return api_service.RESULTS_DIR
+    """Get or create the results directory"""
+    try:
+        # Try to import from parent module
+        from bookocr.api import api_service
+        return api_service.RESULTS_DIR
+    except ImportError:
+        # Create a new directory if not available
+        results_dir = os.path.join(tempfile.gettempdir(), "bookocr_results")
+        os.makedirs(results_dir, exist_ok=True)
+        return results_dir
 
 
 def save_ssml_result_to_json(result: dict) -> str:
@@ -58,6 +69,24 @@ def save_ssml_result_to_json(result: dict) -> str:
     result_path = os.path.join(results_dir, f"{result_id}.json")
     with open(result_path, 'w') as f:
         json.dump(result_with_id, f)
+    
+    # Update the latest result ID in the parent module
+    try:
+        # Try to update the global variable in the parent module
+        from bookocr.api import api_service
+        
+        # Update the global variable if it exists
+        if hasattr(api_service, 'LATEST_RESULT_ID'):
+            sys.modules['bookocr.api.api_service'].LATEST_RESULT_ID = result_id
+            
+            # Also update the latest.json file
+            latest_path = os.path.join(results_dir, "latest.json")
+            with open(latest_path, 'w') as f:
+                json.dump(result_with_id, f)
+                
+            logger.info(f"Updated global LATEST_RESULT_ID to {result_id}")
+    except (ImportError, AttributeError) as e:
+        logger.warning(f"Could not update global LATEST_RESULT_ID: {str(e)}")
 
     logger.info(f"Saved SSML result to {result_path}")
     return result_id
@@ -451,6 +480,32 @@ async def forward_ocr_to_tts(tts_endpoint, ssml_output, voice_name, response_dic
 @router.get("/ocr/results/{result_id}/ssml")
 async def get_ssml_result(result_id: str):
     """Retrieve SSML results by ID"""
+    # Special case for "latest"
+    if result_id.lower() == "latest":
+        try:
+            # Try to get the latest result ID from the parent module
+            try:
+                from bookocr.api import api_service
+                if hasattr(api_service, 'LATEST_RESULT_ID') and api_service.LATEST_RESULT_ID:
+                    result_id = api_service.LATEST_RESULT_ID
+                else:
+                    raise HTTPException(status_code=404, detail="No latest result available")
+            except ImportError:
+                # Try to read from latest.json
+                results_dir = get_results_dir()
+                latest_path = os.path.join(results_dir, "latest.json")
+                if os.path.exists(latest_path):
+                    with open(latest_path, 'r') as f:
+                        latest_result = json.load(f)
+                        result_id = latest_result.get("result_id")
+                        if not result_id:
+                            raise HTTPException(status_code=404, detail="Invalid latest result data")
+                else:
+                    raise HTTPException(status_code=404, detail="No latest result available")
+        except Exception as e:
+            logger.error(f"Error retrieving latest result: {str(e)}")
+            raise HTTPException(status_code=404, detail="No latest result available")
+
     results_dir = get_results_dir()
     result_path = os.path.join(results_dir, f"{result_id}.json")
 
@@ -477,6 +532,32 @@ async def get_ssml_result(result_id: str):
 @router.get("/ocr/results/{result_id}/ssml-raw")
 async def get_ssml_raw_result(result_id: str):
     """Retrieve raw SSML XML by ID"""
+    # Special case for "latest"
+    if result_id.lower() == "latest":
+        try:
+            # Try to get the latest result ID from the parent module
+            try:
+                from bookocr.api import api_service
+                if hasattr(api_service, 'LATEST_RESULT_ID') and api_service.LATEST_RESULT_ID:
+                    result_id = api_service.LATEST_RESULT_ID
+                else:
+                    raise HTTPException(status_code=404, detail="No latest result available")
+            except ImportError:
+                # Try to read from latest.json
+                results_dir = get_results_dir()
+                latest_path = os.path.join(results_dir, "latest.json")
+                if os.path.exists(latest_path):
+                    with open(latest_path, 'r') as f:
+                        latest_result = json.load(f)
+                        result_id = latest_result.get("result_id")
+                        if not result_id:
+                            raise HTTPException(status_code=404, detail="Invalid latest result data")
+                else:
+                    raise HTTPException(status_code=404, detail="No latest result available")
+        except Exception as e:
+            logger.error(f"Error retrieving latest result: {str(e)}")
+            raise HTTPException(status_code=404, detail="No latest result available")
+
     results_dir = get_results_dir()
     result_path = os.path.join(results_dir, f"{result_id}.json")
 

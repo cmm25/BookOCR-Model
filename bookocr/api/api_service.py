@@ -78,6 +78,9 @@ TEMP_DIR = tempfile.mkdtemp()
 RESULTS_DIR = os.path.join(TEMP_DIR, "results")
 os.makedirs(RESULTS_DIR, exist_ok=True)
 
+# Global variable to track the latest result ID
+LATEST_RESULT_ID = None
+
 
 @app.get("/")
 async def root():
@@ -95,8 +98,10 @@ async def root():
             "/ocr/ssml-raw (GET and POST)",
             "/ocr/results/{result_id} (GET)",
             "/ocr/results/{result_id}/ssml (GET)",
-            "/ocr/results/{result_id}/ssml-raw (GET)"
-
+            "/ocr/results/{result_id}/ssml-raw (GET)",
+            "/ocr/results/latest (GET)",
+            "/ocr/results/latest/ssml (GET)",
+            "/ocr/results/latest/ssml-raw (GET)",
         ]
     }
 
@@ -114,6 +119,7 @@ async def forward_to_tts(text: str, tts_endpoint: str) -> Dict:
 
 def save_result_to_json(result: dict) -> str:
     """Save OCR result to a JSON file and return the result ID"""
+    global LATEST_RESULT_ID
     result_id = str(uuid.uuid4())
     result_with_id = {**result, "result_id": result_id}
 
@@ -121,14 +127,24 @@ def save_result_to_json(result: dict) -> str:
     result_path = os.path.join(RESULTS_DIR, f"{result_id}.json")
     with open(result_path, 'w') as f:
         json.dump(result_with_id, f)
+    
+    # Update the latest result ID
+    LATEST_RESULT_ID = result_id
+    latest_path = os.path.join(RESULTS_DIR, "latest.json")
+    with open(latest_path, 'w') as f:
+        json.dump(result_with_id, f)
 
-    logger.info(f"Saved OCR result to {result_path}")
+    logger.info(f"Saved OCR result to {result_path} and updated latest result ID to {result_id}")
     return result_id
 
 
 @app.get("/ocr/results/{result_id}", response_model=OCRResponse)
 async def get_ocr_result(result_id: str):
     """Retrieve OCR results by ID"""
+    # Special case for "latest" which will redirect to get_latest_ocr_result
+    if result_id == "latest":
+        return await get_latest_ocr_result()
+        
     result_path = os.path.join(RESULTS_DIR, f"{result_id}.json")
 
     if not os.path.exists(result_path):
@@ -475,6 +491,10 @@ async def ocr_file_get(
         logger.info(f"Extracted {len(result['text'])} characters")
         logger.info(f"Found {result['regions_count']} text regions")
 
+        # Save result to JSON file and get ID
+        result_id = save_result_to_json(result)
+        result["result_id"] = result_id
+
         # Forward to TTS if endpoint provided
         if tts_endpoint:
             logger.info(f"Forwarding to TTS endpoint: {tts_endpoint}")
@@ -525,11 +545,19 @@ async def ocr_text_only_get(
         )
         processing_time = time.time() - start_time
 
-        return {
+        result = {
             "text": tts_text,
             "processing_time": processing_time,
-            "book_type": book_type
+            "book_type": book_type,
+            "regions": [],
+            "regions_count": 0
         }
+        
+        # Save result to JSON file and get ID
+        result_id = save_result_to_json(result)
+        result["result_id"] = result_id
+
+        return result
     except Exception as e:
         raise HTTPException(
             status_code=500, detail=f"Error processing image: {str(e)}")
@@ -574,12 +602,20 @@ async def ocr_with_tts_get(
         # Forward to TTS endpoint
         tts_response = await forward_to_tts(tts_text, tts_endpoint)
 
-        return {
+        result = {
             "text": tts_text,
             "processing_time": processing_time,
             "book_type": book_type,
-            "tts_response": tts_response
+            "tts_response": tts_response,
+            "regions": [],
+            "regions_count": 0
         }
+        
+        # Save result to JSON file and get ID
+        result_id = save_result_to_json(result)
+        result["result_id"] = result_id
+
+        return result
     except Exception as e:
         raise HTTPException(
             status_code=500, detail=f"Error processing image: {str(e)}")
@@ -639,6 +675,140 @@ async def visualize_ocr_get(
     except Exception as e:
         raise HTTPException(
             status_code=500, detail=f"Error processing image: {str(e)}")
+        
+
+@app.get("/ocr/results/latest", response_model=OCRResponse)
+async def get_latest_ocr_result():
+    """Retrieve the latest OCR results"""
+    global LATEST_RESULT_ID
+    
+    if not LATEST_RESULT_ID:
+        # Check if there's a latest.json file
+        latest_path = os.path.join(RESULTS_DIR, "latest.json")
+        if not os.path.exists(latest_path):
+            raise HTTPException(
+                status_code=404, detail="No OCR results available yet")
+        
+        try:
+            with open(latest_path, 'r') as f:
+                result = json.load(f)
+                LATEST_RESULT_ID = result.get("result_id")
+                return result
+        except Exception as e:
+            logger.error(f"Error reading latest result file: {str(e)}")
+            raise HTTPException(
+                status_code=500, detail=f"Error retrieving latest result: {str(e)}")
+    
+    # Use the latest result ID to get the result
+    result_path = os.path.join(RESULTS_DIR, f"{LATEST_RESULT_ID}.json")
+    
+    try:
+        with open(result_path, 'r') as f:
+            result = json.load(f)
+        return result
+    except Exception as e:
+        logger.error(f"Error reading result file: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Error retrieving result: {str(e)}")
+
+
+# Add endpoints to get the latest result in SSML format
+@app.get("/ocr/results/latest/ssml")
+async def get_latest_ssml():
+    """Retrieve the latest OCR results in SSML format"""
+    global LATEST_RESULT_ID
+    
+    if not LATEST_RESULT_ID:
+        # Check if there's a latest.json file
+        latest_path = os.path.join(RESULTS_DIR, "latest.json")
+        if not os.path.exists(latest_path):
+            raise HTTPException(
+                status_code=404, detail="No OCR results available yet")
+        
+        try:
+            with open(latest_path, 'r') as f:
+                result = json.load(f)
+                LATEST_RESULT_ID = result.get("result_id")
+        except Exception as e:
+            logger.error(f"Error reading latest result file: {str(e)}")
+            raise HTTPException(
+                status_code=500, detail=f"Error retrieving latest result: {str(e)}")
+    
+    # Redirect to the ocr_ssml_endpoint router's get_ssml_result function
+    from bookocr.api.ocr_ssml_endpoint import get_ssml_result
+    return await get_ssml_result(LATEST_RESULT_ID)
+
+
+@app.get("/ocr/results/latest/ssml-raw")
+async def get_latest_ssml_raw():
+    """Retrieve the latest OCR results in raw SSML format"""
+    global LATEST_RESULT_ID
+    
+    if not LATEST_RESULT_ID:
+        # Check if there's a latest.json file
+        latest_path = os.path.join(RESULTS_DIR, "latest.json")
+        if not os.path.exists(latest_path):
+            raise HTTPException(
+                status_code=404, detail="No OCR results available yet")
+        
+        try:
+            with open(latest_path, 'r') as f:
+                result = json.load(f)
+                LATEST_RESULT_ID = result.get("result_id")
+        except Exception as e:
+            logger.error(f"Error reading latest result file: {str(e)}")
+            raise HTTPException(
+                status_code=500, detail=f"Error retrieving latest result: {str(e)}")
+    
+    # Redirect to the ocr_ssml_endpoint router's get_ssml_raw_result function
+    from bookocr.api.ocr_ssml_endpoint import get_ssml_raw_result
+    return await get_ssml_raw_result(LATEST_RESULT_ID)
+
+
+# Initialize the LATEST_RESULT_ID on startup
+@app.on_event("startup")
+async def initialize_latest_result_id():
+    """Initialize the latest result ID from the existing latest.json file if it exists"""
+    global LATEST_RESULT_ID
+    
+    latest_path = os.path.join(RESULTS_DIR, "latest.json")
+    if os.path.exists(latest_path):
+        try:
+            with open(latest_path, 'r') as f:
+                result = json.load(f)
+                LATEST_RESULT_ID = result.get("result_id")
+                logger.info(f"Initialized latest result ID to {LATEST_RESULT_ID}")
+        except Exception as e:
+            logger.error(f"Error reading latest result file on startup: {str(e)}")
+            LATEST_RESULT_ID = None
+    else:
+        LATEST_RESULT_ID = None
+        logger.info("No latest result found on startup")
+
+
+# Add SSML endpoints for accessing by ID
+@app.get("/ocr/results/{result_id}/ssml")
+async def get_ssml_by_id(result_id: str):
+    """Get SSML format for a specific result ID"""
+    # Special case for "latest" ID
+    if result_id == "latest":
+        return await get_latest_ssml()
+        
+    # Redirect to the SSML endpoint
+    from bookocr.api.ocr_ssml_endpoint import get_ssml_result
+    return await get_ssml_result(result_id)
+
+
+@app.get("/ocr/results/{result_id}/ssml-raw")
+async def get_ssml_raw_by_id(result_id: str):
+    """Get raw SSML format for a specific result ID"""
+    # Special case for "latest" ID
+    if result_id == "latest":
+        return await get_latest_ssml_raw()
+        
+    # Redirect to the SSML raw endpoint
+    from bookocr.api.ocr_ssml_endpoint import get_ssml_raw_result
+    return await get_ssml_raw_result(result_id)
 
 
 if __name__ == "__main__":
