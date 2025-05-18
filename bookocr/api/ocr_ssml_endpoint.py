@@ -221,7 +221,7 @@ async def ocr_ssml(
     min_confidence: float = Form(0.6),
     segment_sentences: bool = Form(True),
     voice_name: str = Form("en-US-Standard-B"),
-    tts_endpoint: Optional[str] = Form(None),
+    tts_endpoint: Optional[str] = Form("http://proxy-server-version2-792917752.eu-north-1.elb.amazonaws.com/upload"),
     format_type: str = Form("ssml")
 ):
     """
@@ -344,8 +344,7 @@ async def ocr_to_ssml_raw_get(
         # Process with BookOCR
         from bookocr.api.api_service import process_image
 
-        ocr_result = process_image(
-            image, book_type=book_type, preprocess=preprocess, min_confidence=min_confidence)
+        ocr_result = process_image( image, book_type=book_type, preprocess=preprocess, min_confidence=min_confidence)
 
         # Get the extracted text
         text = ocr_result.get("text", "")
